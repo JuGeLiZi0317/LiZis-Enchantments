@@ -1,0 +1,9 @@
+{
+  "type": "lizi_enchantments:fishing_treasure_enchant",
+  "conditions": [
+    {
+      "condition": "neoforge:loot_table_id",
+      "loot_table_id": "minecraft:gameplay/fishing/treasure"
+    }
+  ]
+}

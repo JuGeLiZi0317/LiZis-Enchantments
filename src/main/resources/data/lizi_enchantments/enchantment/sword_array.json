@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.lizi_enchantments.sword_array"
+  },
+  "supported_items": "#minecraft:enchantable/sword",
+  "exclusive_set": "#lizi_enchantments:exclusive_set/sword_active",
+  "weight": 1,
+  "max_level": 3,
+  "min_cost": {
+    "base": 18,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 55,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 6,
+  "slots": [
+    "mainhand"
+  ]
+}

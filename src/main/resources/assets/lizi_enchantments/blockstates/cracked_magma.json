@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "age=0": {
+      "model": "lizi_enchantments:block/cracked_magma_0"
+    },
+    "age=1": {
+      "model": "lizi_enchantments:block/cracked_magma_1"
+    },
+    "age=2": {
+      "model": "lizi_enchantments:block/cracked_magma_2"
+    },
+    "age=3": {
+      "model": "lizi_enchantments:block/cracked_magma_3"
+    }
+  }
+}

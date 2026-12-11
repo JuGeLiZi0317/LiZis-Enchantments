@@ -1,0 +1,20 @@
+{
+  "description": {
+    "translate": "enchantment.lizi_enchantments.parry"
+  },
+  "supported_items": "#lizi_enchantments:enchantable/shield",
+  "weight": 2,
+  "max_level": 3,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 42,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "hand"
+  ]
+}

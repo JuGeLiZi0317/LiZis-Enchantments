@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.lizi_enchantments.blade_throw"
+  },
+  "supported_items": "#minecraft:enchantable/sword",
+  "exclusive_set": "#lizi_enchantments:exclusive_set/sword_active",
+  "weight": 2,
+  "max_level": 3,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 8
+  },
+  "max_cost": {
+    "base": 45,
+    "per_level_above_first": 8
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "mainhand"
+  ]
+}

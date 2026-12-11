@@ -1,0 +1,20 @@
+{
+  "description": {
+    "translate": "enchantment.lizi_enchantments.armor_piercing"
+  },
+  "supported_items": "#lizi_enchantments:enchantable/combat",
+  "weight": 3,
+  "max_level": 4,
+  "min_cost": {
+    "base": 10,
+    "per_level_above_first": 8
+  },
+  "max_cost": {
+    "base": 40,
+    "per_level_above_first": 8
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "hand"
+  ]
+}

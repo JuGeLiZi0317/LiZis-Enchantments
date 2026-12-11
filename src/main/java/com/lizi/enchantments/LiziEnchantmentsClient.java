@@ -1,0 +1,87 @@
+package com.lizi.enchantments;
+
+import com.lizi.enchantments.client.ClientSlimeBounceHandler;
+import com.lizi.enchantments.client.renderer.CapturedMobItemRenderer;
+import com.lizi.enchantments.client.renderer.ImmortalPhantomBladeRenderer;
+import com.lizi.enchantments.client.renderer.PhantomBladeRenderer;
+import com.lizi.enchantments.client.renderer.SeismicRippleRenderer;
+import com.lizi.enchantments.client.renderer.SwordArrayControllerRenderer;
+import com.lizi.enchantments.client.renderer.ThrownBlockRenderer;
+import com.lizi.enchantments.client.renderer.ThrownPickaxeRenderer;
+import com.lizi.enchantments.client.renderer.ThrownSwordRenderer;
+import com.lizi.enchantments.client.util.SwordTextureColorExtractor;
+import com.lizi.enchantments.event.BladeThrowHandler;
+import com.lizi.enchantments.network.EarthWaveRipplePayload;
+import com.lizi.enchantments.network.SeismicRipplePayload;
+import com.lizi.enchantments.network.SlimeBouncePayload;
+import com.lizi.enchantments.registry.ModEntities;
+import com.lizi.enchantments.registry.ModItems;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
+
+/**
+ * 客户端初始化与实体/物品渲染器注册。
+ */
+@Mod(value = LiziEnchantments.MOD_ID, dist = Dist.CLIENT)
+public final class LiziEnchantmentsClient {
+    public LiziEnchantmentsClient(IEventBus modEventBus, ModContainer container) {
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        modEventBus.addListener(this::registerEntityRenderers);
+        modEventBus.addListener(this::registerClientExtensions);
+        modEventBus.addListener(this::registerAdditionalModels);
+        SeismicRipplePayload.setClientHandler(SeismicRippleRenderer::triggerRipple);
+        EarthWaveRipplePayload.setClientHandler(p ->
+                SeismicRippleRenderer.triggerWaveRow(p.blocks(), p.dirX(), p.dirZ(), p.peakHeight()));
+        SlimeBouncePayload.setClientHandler(ClientSlimeBounceHandler::onSlimeBouncePacket);
+        NeoForge.EVENT_BUS.addListener(this::onClientLoggingOut);
+        NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onRightClickEmptyClient);
+        NeoForge.EVENT_BUS.addListener(SeismicRippleRenderer::onClientTickPost);
+        NeoForge.EVENT_BUS.addListener(SeismicRippleRenderer::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(SeismicRippleRenderer::onLevelUnload);
+        NeoForge.EVENT_BUS.addListener(ClientSlimeBounceHandler::onClientTickPost);
+        NeoForge.EVENT_BUS.addListener(ClientSlimeBounceHandler::onLevelUnload);
+    }
+
+    private void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.THROWN_SWORD.get(), ThrownSwordRenderer::new);
+        event.registerEntityRenderer(ModEntities.THROWN_BLOCK.get(), ThrownBlockRenderer::new);
+        event.registerEntityRenderer(ModEntities.SWORD_ARRAY_CONTROLLER.get(), SwordArrayControllerRenderer::new);
+        event.registerEntityRenderer(ModEntities.PHANTOM_BLADE.get(), PhantomBladeRenderer::new);
+        event.registerEntityRenderer(ModEntities.THROWN_PICKAXE.get(), ThrownPickaxeRenderer::new);
+        event.registerEntityRenderer(ModEntities.IMMORTAL_SWORD_CONTROLLER.get(), NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.IMMORTAL_PHANTOM_BLADE.get(), ImmortalPhantomBladeRenderer::new);
+        event.registerEntityRenderer(ModEntities.GRAVITY_WELL.get(), NoopRenderer::new);
+    }
+
+    private void registerClientExtensions(RegisterClientExtensionsEvent event) {
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return CapturedMobItemRenderer.getInstance();
+            }
+        }, ModItems.CAPTURED_MOB);
+    }
+
+    private void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
+        event.register(CapturedMobItemRenderer.FALLBACK_MODEL_ID);
+    }
+
+    private void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        CapturedMobItemRenderer.clearCache();
+        SwordTextureColorExtractor.clearCache();
+        SeismicRippleRenderer.clear();
+        ClientSlimeBounceHandler.clear();
+    }
+}

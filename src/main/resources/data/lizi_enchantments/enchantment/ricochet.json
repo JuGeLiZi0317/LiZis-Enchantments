@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.lizi_enchantments.ricochet"
+  },
+  "supported_items": "#lizi_enchantments:enchantable/ranged",
+  "exclusive_set": "lizi_enchantments:transposition",
+  "weight": 2,
+  "max_level": 4,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 9
+  },
+  "max_cost": {
+    "base": 42,
+    "per_level_above_first": 9
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "hand"
+  ]
+}

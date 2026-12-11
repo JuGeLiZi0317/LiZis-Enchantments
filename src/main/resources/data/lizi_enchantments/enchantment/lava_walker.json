@@ -1,0 +1,24 @@
+{
+  "description": {
+    "translate": "enchantment.lizi_enchantments.lava_walker"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "exclusive_set": [
+    "minecraft:frost_walker",
+    "minecraft:depth_strider"
+  ],
+  "weight": 2,
+  "max_level": 2,
+  "min_cost": {
+    "base": 15,
+    "per_level_above_first": 12
+  },
+  "max_cost": {
+    "base": 45,
+    "per_level_above_first": 12
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "feet"
+  ]
+}
