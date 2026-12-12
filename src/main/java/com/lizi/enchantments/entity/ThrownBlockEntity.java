@@ -3,6 +3,10 @@ package com.lizi.enchantments.entity;
 import com.lizi.enchantments.config.LiziEnchantmentsConfig;
 import com.lizi.enchantments.registry.ModEntities;
 import com.lizi.enchantments.util.HomingHelper;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Queue;
+import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -30,13 +35,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BucketPickup;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -128,6 +137,16 @@ public class ThrownBlockEntity extends Projectile {
             return;
         }
 
+        // 海绵在飞行中接触水体时立即触发吸水并转化为湿海绵掉落
+        if (!this.level().isClientSide()
+                && this.canPlaceBlock
+                && this.isInWater()
+                && this.getBlockState().is(Blocks.SPONGE)
+                && tryAbsorbWaterWithSponge((ServerLevel) this.level(), this.blockPosition())) {
+            this.discard();
+            return;
+        }
+
         // 失重超时恢复重力
         if (!this.level().isClientSide() && this.isWeightlessFlight() && !this.gravityRestored) {
             if (this.flightTicks >= this.maxNoGravityTicks) {
@@ -171,6 +190,13 @@ public class ThrownBlockEntity extends Projectile {
         // 0 引信 TNT 撞击实体瞬间起爆
         if (this.impactExplodeTnt) {
             explodeOnImpact(serverLevel, result.getLocation());
+            this.discard();
+            return;
+        }
+
+        // 龙蛋终局孤品特化：绝不碎裂销毁！释放末影冲击波并安全瞬移或受保护返还
+        if (state.is(Blocks.DRAGON_EGG)) {
+            handleDragonEggEntityHit(serverLevel, result);
             this.discard();
             return;
         }
@@ -231,6 +257,17 @@ public class ThrownBlockEntity extends Projectile {
             target.igniteForSeconds(5.0F);
         }
 
+        // 火把 / 灵魂火把：命中实体轻微点燃
+        if (state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH)
+                || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH)) {
+            target.igniteForSeconds(2.0F);
+            level.sendParticles(
+                    state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH)
+                            ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                    8, 0.25D, 0.25D, 0.25D, 0.05D);
+        }
+
         // 粘液块：大幅击退
         if (state.is(Blocks.SLIME_BLOCK)) {
             Vec3 horiz = new Vec3(vel.x, 0.0D, vel.z);
@@ -271,6 +308,28 @@ public class ThrownBlockEntity extends Projectile {
             explodeOnImpact(serverLevel, result.getLocation());
             this.discard();
             return;
+        }
+
+        // 龙蛋撞击方块：优先尝试放置或安全瞬移，绝不丢弃
+        if (state.is(Blocks.DRAGON_EGG)) {
+            if (this.canPlaceBlock) {
+                boolean placed = LiziEnchantmentsConfig.PAYLOAD_SHOT_ALLOW_PLACE_BLOCKS.get()
+                        && tryPlaceBlockOnHit(serverLevel, result, state);
+                if (!placed) {
+                    teleportOrDropDragonEgg(serverLevel, result.getLocation());
+                }
+            }
+            this.discard();
+            return;
+        }
+
+        // 海绵撞击方块时若周边存在水源，直接吸水并转化为湿海绵掉落
+        if (this.canPlaceBlock && state.is(Blocks.SPONGE)) {
+            BlockPos waterCheckPos = result.getBlockPos().relative(result.getDirection());
+            if (tryAbsorbWaterWithSponge(serverLevel, waterCheckPos)) {
+                this.discard();
+                return;
+            }
         }
 
         // 多重射击次级弹道：仅碎裂为粒子，绝不放置或掉落方块
@@ -378,6 +437,142 @@ public class ThrownBlockEntity extends Projectile {
 
     private void explodeOnImpact(ServerLevel level, Vec3 pos) {
         level.explode(this, pos.x, pos.y, pos.z, 4.0F, Level.ExplosionInteraction.TNT);
+    }
+
+    /**
+     * 龙蛋命中实体特化：释放强力末影震荡波，主弹道安全瞬移至附近落脚点或无敌掉落，永不碎裂吞孤品。
+     */
+    private void handleDragonEggEntityHit(ServerLevel level, EntityHitResult result) {
+        Vec3 pos = result.getLocation();
+        Entity target = result.getEntity();
+        Entity owner = this.getOwner();
+        float maxCap = (float) LiziEnchantmentsConfig.PAYLOAD_SHOT_MAX_BLOCK_IMPACT_DAMAGE.get().doubleValue();
+        float directDamage = Math.min(maxCap, 16.0F * this.damageMultiplier);
+        DamageSource source = this.damageSources().indirectMagic(this, owner != null ? owner : this);
+        target.hurt(source, directDamage);
+
+        level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.1F, 0.85F);
+        level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.DRAGON_FIREBALL_EXPLODE, SoundSource.PLAYERS, 0.85F, 1.15F);
+        level.sendParticles(ParticleTypes.DRAGON_BREATH, pos.x, pos.y + 0.4D, pos.z, 28, 0.9D, 0.6D, 0.9D, 0.1D);
+        level.sendParticles(ParticleTypes.PORTAL, pos.x, pos.y + 0.4D, pos.z, 36, 0.8D, 0.8D, 0.8D, 0.4D);
+
+        double radius = 4.0D;
+        AABB area = new AABB(pos, pos).inflate(radius);
+        for (LivingEntity nearby : level.getEntitiesOfClass(LivingEntity.class, area, LivingEntity::isAlive)) {
+            if (nearby == owner || nearby.isSpectator()) {
+                continue;
+            }
+            Vec3 away = nearby.position().subtract(pos);
+            if (away.lengthSqr() > 1.0E-4D) {
+                Vec3 dir = away.normalize();
+                nearby.push(dir.x * 1.35D, 0.5D, dir.z * 1.35D);
+                nearby.hurtMarked = true;
+            }
+        }
+
+        if (this.canPlaceBlock) {
+            teleportOrDropDragonEgg(level, pos);
+        }
+    }
+
+    private void teleportOrDropDragonEgg(ServerLevel level, Vec3 pos) {
+        BlockPos origin = BlockPos.containing(pos);
+        Entity owner = this.getOwner();
+        if (LiziEnchantmentsConfig.PAYLOAD_SHOT_ALLOW_PLACE_BLOCKS.get()
+                && LiziEnchantmentsConfig.PAYLOAD_SHOT_ALLOW_WORLD_INTERACTIONS.get()) {
+            for (int i = 0; i < 24; i++) {
+                BlockPos candidate = origin.offset(
+                        level.random.nextInt(9) - 4,
+                        level.random.nextInt(5) - 2,
+                        level.random.nextInt(9) - 4
+                );
+                if (level.isInWorldBounds(candidate)
+                        && level.isEmptyBlock(candidate)
+                        && level.getBlockState(candidate.below()).isSolidRender(level, candidate.below())
+                        && (!(owner instanceof Player player) || level.mayInteract(player, candidate))) {
+                    level.setBlock(candidate, Blocks.DRAGON_EGG.defaultBlockState(), Block.UPDATE_ALL);
+                    level.sendParticles(ParticleTypes.PORTAL,
+                            candidate.getX() + 0.5D, candidate.getY() + 0.5D, candidate.getZ() + 0.5D,
+                            24, 0.3D, 0.4D, 0.3D, 0.2D);
+                    return;
+                }
+            }
+        }
+        // 若附近无安全落脚点或禁用放置，以无敌无延迟物品掉落确保永不丢失
+        ItemStack drop = new ItemStack(Items.DRAGON_EGG);
+        ItemEntity itemEntity = new ItemEntity(level, pos.x, pos.y + 0.2D, pos.z, drop);
+        itemEntity.setNoPickUpDelay();
+        itemEntity.setInvulnerable(true);
+        level.addFreshEntity(itemEntity);
+    }
+
+    /**
+     * 海绵投射吸水：有界 BFS（半径 3、最多 24 格）吸收周边水源后转化为湿海绵掉落。
+     */
+    private boolean tryAbsorbWaterWithSponge(ServerLevel level, BlockPos center) {
+        if (!LiziEnchantmentsConfig.PAYLOAD_SHOT_ALLOW_WORLD_INTERACTIONS.get()) {
+            return false;
+        }
+        Entity owner = this.getOwner();
+        if (owner instanceof Player player && !level.mayInteract(player, center)) {
+            return false;
+        }
+
+        Queue<BlockPos> queue = new ArrayDeque<>();
+        Set<BlockPos> visited = new HashSet<>();
+        queue.add(center);
+        visited.add(center);
+        int absorbed = 0;
+        final int maxAbsorb = 24;
+        final int maxRadius = 3;
+
+        while (!queue.isEmpty() && absorbed < maxAbsorb) {
+            BlockPos current = queue.poll();
+            BlockState currentState = level.getBlockState(current);
+            if (currentState.getFluidState().is(FluidTags.WATER)) {
+                if (owner instanceof Player player && !level.mayInteract(player, current)) {
+                    continue;
+                }
+                if (currentState.getBlock() instanceof BucketPickup pickup) {
+                    if (!pickup.pickupBlock(null, level, current, currentState).isEmpty()) {
+                        absorbed++;
+                    }
+                } else if (currentState.getBlock() instanceof LiquidBlock) {
+                    level.setBlock(current, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    absorbed++;
+                }
+            }
+
+            for (Direction dir : Direction.values()) {
+                BlockPos next = current.relative(dir);
+                if (visited.contains(next) || !level.isInWorldBounds(next)) {
+                    continue;
+                }
+                if (Math.abs(next.getX() - center.getX()) > maxRadius
+                        || Math.abs(next.getY() - center.getY()) > maxRadius
+                        || Math.abs(next.getZ() - center.getZ()) > maxRadius) {
+                    continue;
+                }
+                visited.add(next);
+                if (level.getFluidState(next).is(FluidTags.WATER)) {
+                    queue.add(next);
+                }
+            }
+        }
+
+        if (absorbed <= 0) {
+            return false;
+        }
+
+        level.playSound(null, center, SoundEvents.SPONGE_ABSORB, SoundSource.BLOCKS, 1.0F, 1.0F);
+        level.sendParticles(ParticleTypes.SPLASH,
+                center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D,
+                20, 0.8D, 0.6D, 0.8D, 0.15D);
+        ItemEntity wetDrop = new ItemEntity(level, center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D,
+                new ItemStack(Items.WET_SPONGE));
+        wetDrop.setNoPickUpDelay();
+        level.addFreshEntity(wetDrop);
+        return true;
     }
 
     private void dropSourceItem(ServerLevel level, Vec3 pos) {

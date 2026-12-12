@@ -7,6 +7,7 @@ import com.lizi.enchantments.entity.ImmortalSwordControllerEntity;
 import com.lizi.enchantments.entity.PhantomBladeEntity;
 import com.lizi.enchantments.entity.SwordArrayControllerEntity;
 import com.lizi.enchantments.entity.ThrownBlockEntity;
+import com.lizi.enchantments.entity.ThrownItemPayloadEntity;
 import com.lizi.enchantments.entity.ThrownPickaxeEntity;
 import com.lizi.enchantments.entity.ThrownSwordEntity;
 import java.util.function.Supplier;
@@ -39,6 +40,15 @@ public final class ModEntities {
                             .clientTrackingRange(8)
                             .updateInterval(1)
                             .build("thrown_block")
+            );
+
+    public static final Supplier<EntityType<ThrownItemPayloadEntity>> THROWN_ITEM_PAYLOAD =
+            ENTITY_TYPES.register("thrown_item_payload", () ->
+                    EntityType.Builder.<ThrownItemPayloadEntity>of(ThrownItemPayloadEntity::new, MobCategory.MISC)
+                            .sized(0.45F, 0.45F)
+                            .clientTrackingRange(8)
+                            .updateInterval(1)
+                            .build("thrown_item_payload")
             );
 
     public static final Supplier<EntityType<SwordArrayControllerEntity>> SWORD_ARRAY_CONTROLLER =

@@ -84,6 +84,16 @@ public final class LiziEnchantmentsConfig {
     public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_DROP_ON_ENTITY_HIT;
     public static final ModConfigSpec.DoubleValue PAYLOAD_SHOT_MAX_BLOCK_IMPACT_DAMAGE;
     public static final ModConfigSpec.DoubleValue PAYLOAD_SHOT_MULTISHOT_SECONDARY_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_ALLOW_ITEM_LAUNCH;
+    public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_DROP_LAUNCHED_GEAR;
+    public static final ModConfigSpec.IntValue PAYLOAD_SHOT_GEAR_DURABILITY_COST;
+    public static final ModConfigSpec.DoubleValue PAYLOAD_SHOT_ITEM_DAMAGE_SCALE;
+    public static final ModConfigSpec.DoubleValue PAYLOAD_SHOT_MAX_ITEM_IMPACT_DAMAGE;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> PAYLOAD_SHOT_ITEM_BLACKLIST;
+    public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_ALLOW_WORLD_INTERACTIONS;
+    public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_ALLOW_DESTRUCTIVE_ENDGAME_EXPLOSIONS;
+    public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_CONSUME_ENDGAME_RELICS;
+    public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_ALLOW_SPAWN_EGG_LAUNCH;
 
     // 斩首专属配置
     public static final ModConfigSpec.DoubleValue BEHEADING_BASE_CHANCE;
@@ -436,13 +446,48 @@ public final class LiziEnchantmentsConfig {
                 .comment("Maximum damage cap per launched block entity hit (prevents one-shotting bosses with high-hardness blocks/anvils).")
                 .defineInRange("maxBlockImpactDamage", 20.0D, 4.0D, 200.0D);
         PAYLOAD_SHOT_MULTISHOT_SECONDARY_DAMAGE_MULTIPLIER = builder
-                .comment("Damage multiplier for Multishot secondary phantom block projectiles.")
+                .comment("Damage multiplier for Multishot secondary phantom block/item projectiles.")
                 .defineInRange("multishotSecondaryDamageMultiplier", 0.5D, 0.0D, 1.0D);
+        PAYLOAD_SHOT_ALLOW_ITEM_LAUNCH = builder
+                .comment("Allow launching regular non-block, non-captured-mob items held in the offhand.")
+                .define("allowItemLaunch", true);
+        PAYLOAD_SHOT_DROP_LAUNCHED_GEAR = builder
+                .comment("When true, primary launched damageable weapons/tools lose durability on impact and drop as items instead of being destroyed.")
+                .define("dropLaunchedGear", true);
+        PAYLOAD_SHOT_GEAR_DURABILITY_COST = builder
+                .comment("Base durability consumed when a launched weapon/tool impacts a target or block.")
+                .defineInRange("gearDurabilityCost", 2, 0, 50);
+        PAYLOAD_SHOT_ITEM_DAMAGE_SCALE = builder
+                .comment("Global kinetic impact damage multiplier for launched regular items.")
+                .defineInRange("itemDamageScale", 1.0D, 0.1D, 5.0D);
+        PAYLOAD_SHOT_MAX_ITEM_IMPACT_DAMAGE = builder
+                .comment("Maximum damage cap per launched regular item hit.")
+                .defineInRange("maxItemImpactDamage", 30.0D, 4.0D, 200.0D);
+        PAYLOAD_SHOT_ITEM_BLACKLIST = builder
+                .comment("Item IDs that will never be hijacked or launched as Payload Shot ammo (shields, bows/crossbows, arrows, and fireworks are always skipped).")
+                .defineListAllowEmpty(
+                        "itemBlacklist",
+                        List.of("minecraft:shield", "minecraft:totem_of_undying"),
+                        () -> "",
+                        LiziEnchantmentsConfig::isValidItemId
+                );
+        PAYLOAD_SHOT_ALLOW_WORLD_INTERACTIONS = builder
+                .comment("Allow launched items to perform remote world interactions (buckets placing fluids/powder snow, bone meal, flint & steel, boats, minecarts, end crystals, spawn eggs).")
+                .define("allowWorldInteractions", true);
+        PAYLOAD_SHOT_ALLOW_DESTRUCTIVE_ENDGAME_EXPLOSIONS = builder
+                .comment("When true, launched Nether Stars, End Crystals, and Wither Skulls can destroy terrain blocks. Default false keeps terrain safe.")
+                .define("allowDestructiveEndgameExplosions", false);
+        PAYLOAD_SHOT_CONSUME_ENDGAME_RELICS = builder
+                .comment("When true (default), Nether Star and Heart of the Sea are consumed on impact; when false, they drop back safely. Dragon Egg and Heavy Core are always protected from destruction.")
+                .define("consumeEndgameRelics", true);
+        PAYLOAD_SHOT_ALLOW_SPAWN_EGG_LAUNCH = builder
+                .comment("Allow launching Spawn Eggs from the offhand to spawn their mob at the impact point (respects entityBlacklist and world interaction permissions).")
+                .define("allowSpawnEggLaunch", true);
         builder.pop();
 
         // ==================== 斩首 (beheading) ====================
-        builder.comment("Beheading enchantment settings (斩首附魔配置)").push("beheading");
-        BEHEADING = new EnchantmentAccessConfig(builder);
+        builder.comment("Beheading enchantment settings (斩首附魔配置 - 默认仅村民交易宝藏级)").push("beheading");
+        BEHEADING = new EnchantmentAccessConfig(builder, false, true, false);
         BEHEADING_BASE_CHANCE = builder
                 .comment("Base chance (0.0 to 1.0) to drop a mob/player head when killing with Beheading.")
                 .defineInRange("baseChance", 0.05D, 0.0D, 1.0D);
@@ -1076,6 +1121,197 @@ public final class LiziEnchantmentsConfig {
         return SPEC.isLoaded();
     }
 
+    // ==================== 附魔配置分类元数据与批量快捷操作 ====================
+
+    public enum EnchantmentCategory {
+        ALL("lizi_enchantments.configuration.category.all"),
+        TOOLS("lizi_enchantments.configuration.category.tools"),
+        RANGED("lizi_enchantments.configuration.category.ranged"),
+        MELEE("lizi_enchantments.configuration.category.melee"),
+        ARMOR("lizi_enchantments.configuration.category.armor"),
+        SPECIAL("lizi_enchantments.configuration.category.special");
+
+        private final String translationKey;
+
+        EnchantmentCategory(String translationKey) {
+            this.translationKey = translationKey;
+        }
+
+        public String getTranslationKey() {
+            return this.translationKey;
+        }
+    }
+
+    public enum AcquisitionPreset {
+        RECOMMENDED_TREASURE,
+        ALL_ENCHANTING_TABLE,
+        EXPLORATION_ONLY
+    }
+
+    public record EnchantmentConfigDescriptor(
+            String sectionKey,
+            String nameLangKey,
+            EnchantmentCategory category,
+            EnchantmentAccessConfig access
+    ) {
+    }
+
+    private static final List<EnchantmentConfigDescriptor> ALL_ENCHANTMENT_DESCRIPTORS = List.of(
+            // 工具与采集
+            new EnchantmentConfigDescriptor("auto_smelt", "enchantment.lizi_enchantments.auto_smelt", EnchantmentCategory.TOOLS, AUTO_SMELT),
+            new EnchantmentConfigDescriptor("pickaxe_throw", "enchantment.lizi_enchantments.pickaxe_throw", EnchantmentCategory.TOOLS, PICKAXE_THROW),
+            new EnchantmentConfigDescriptor("bury_bonk", "enchantment.lizi_enchantments.bury_bonk", EnchantmentCategory.TOOLS, BURY_BONK),
+            // 远程与箭矢弹道
+            new EnchantmentConfigDescriptor("weightless", "enchantment.lizi_enchantments.weightless", EnchantmentCategory.RANGED, WEIGHTLESS),
+            new EnchantmentConfigDescriptor("homing", "enchantment.lizi_enchantments.homing", EnchantmentCategory.RANGED, HOMING),
+            new EnchantmentConfigDescriptor("rapid_breach", "enchantment.lizi_enchantments.rapid_breach", EnchantmentCategory.RANGED, RAPID_BREACH),
+            new EnchantmentConfigDescriptor("ricochet", "enchantment.lizi_enchantments.ricochet", EnchantmentCategory.RANGED, RICOCHET),
+            new EnchantmentConfigDescriptor("gravity_well", "enchantment.lizi_enchantments.gravity_well", EnchantmentCategory.RANGED, GRAVITY_WELL),
+            new EnchantmentConfigDescriptor("transposition", "enchantment.lizi_enchantments.transposition", EnchantmentCategory.RANGED, TRANSPOSITION),
+            new EnchantmentConfigDescriptor("payload_shot", "enchantment.lizi_enchantments.payload_shot", EnchantmentCategory.RANGED, PAYLOAD_SHOT),
+            new EnchantmentConfigDescriptor("discord", "enchantment.lizi_enchantments.discord", EnchantmentCategory.RANGED, DISCORD),
+            new EnchantmentConfigDescriptor("boogie", "enchantment.lizi_enchantments.boogie", EnchantmentCategory.RANGED, BOOGIE),
+            // 近战与飞剑武学
+            new EnchantmentConfigDescriptor("blade_throw", "enchantment.lizi_enchantments.blade_throw", EnchantmentCategory.MELEE, BLADE_THROW),
+            new EnchantmentConfigDescriptor("sword_array", "enchantment.lizi_enchantments.sword_array", EnchantmentCategory.MELEE, SWORD_ARRAY),
+            new EnchantmentConfigDescriptor("sword_immortal", "enchantment.lizi_enchantments.sword_immortal", EnchantmentCategory.MELEE, SWORD_IMMORTAL),
+            new EnchantmentConfigDescriptor("beheading", "enchantment.lizi_enchantments.beheading", EnchantmentCategory.MELEE, BEHEADING),
+            new EnchantmentConfigDescriptor("armor_piercing", "enchantment.lizi_enchantments.armor_piercing", EnchantmentCategory.MELEE, ARMOR_PIERCING),
+            new EnchantmentConfigDescriptor("execution", "enchantment.lizi_enchantments.execution", EnchantmentCategory.MELEE, EXECUTION),
+            new EnchantmentConfigDescriptor("home_run", "enchantment.lizi_enchantments.home_run", EnchantmentCategory.MELEE, HOME_RUN),
+            // 防具与身法
+            new EnchantmentConfigDescriptor("medusa_gaze", "enchantment.lizi_enchantments.medusa_gaze", EnchantmentCategory.ARMOR, MEDUSA_GAZE),
+            new EnchantmentConfigDescriptor("lava_walker", "enchantment.lizi_enchantments.lava_walker", EnchantmentCategory.ARMOR, LAVA_WALKER),
+            new EnchantmentConfigDescriptor("seismic_slam", "enchantment.lizi_enchantments.seismic_slam", EnchantmentCategory.ARMOR, SEISMIC_SLAM),
+            new EnchantmentConfigDescriptor("slime_bounce", "enchantment.lizi_enchantments.slime_bounce", EnchantmentCategory.ARMOR, SLIME_BOUNCE),
+            new EnchantmentConfigDescriptor("parry", "enchantment.lizi_enchantments.parry", EnchantmentCategory.ARMOR, PARRY),
+            new EnchantmentConfigDescriptor("grappling", "enchantment.lizi_enchantments.grappling", EnchantmentCategory.ARMOR, GRAPPLING),
+            // 特殊工具与控场
+            new EnchantmentConfigDescriptor("earth_wave", "enchantment.lizi_enchantments.earth_wave", EnchantmentCategory.SPECIAL, EARTH_WAVE),
+            new EnchantmentConfigDescriptor("disarm", "enchantment.lizi_enchantments.disarm", EnchantmentCategory.SPECIAL, DISARM)
+    );
+
+    private static final List<ModConfigSpec.BooleanValue> ALL_ALLOW_BOSSES_FLAGS = List.of(
+            EXECUTION_ALLOW_BOSSES,
+            TRANSPOSITION_ALLOW_BOSSES,
+            DISCORD_ALLOW_BOSSES,
+            HOME_RUN_ALLOW_BOSSES,
+            GRAVITY_WELL_ALLOW_BOSSES,
+            BURY_BONK_ALLOW_BOSSES,
+            BOOGIE_ALLOW_BOSSES,
+            DISARM_ALLOW_BOSSES,
+            MEDUSA_GAZE_ALLOW_BOSSES
+    );
+
+    public static List<EnchantmentConfigDescriptor> getAllEnchantmentDescriptors() {
+        return ALL_ENCHANTMENT_DESCRIPTORS;
+    }
+
+    public static void setAllEnchantmentsEnabled(boolean enabled) {
+        if (!isLoaded()) {
+            return;
+        }
+        for (EnchantmentConfigDescriptor desc : ALL_ENCHANTMENT_DESCRIPTORS) {
+            desc.access().enabled.set(enabled);
+        }
+        SPEC.save();
+    }
+
+    public static void applyAcquisitionPreset(AcquisitionPreset preset) {
+        if (!isLoaded()) {
+            return;
+        }
+        for (EnchantmentConfigDescriptor desc : ALL_ENCHANTMENT_DESCRIPTORS) {
+            EnchantmentAccessConfig access = desc.access();
+            switch (preset) {
+                case RECOMMENDED_TREASURE -> access.restoreDefaultAcquisition();
+                case ALL_ENCHANTING_TABLE -> {
+                    access.allowEnchantingTable.set(true);
+                    access.allowVillagerTrade.set(true);
+                    access.allowLootAndFishing.set(true);
+                    access.allowFishingOnly.set(false);
+                }
+                case EXPLORATION_ONLY -> {
+                    access.allowEnchantingTable.set(false);
+                    access.allowVillagerTrade.set(true);
+                    access.allowLootAndFishing.set(true);
+                    access.allowFishingOnly.set(false);
+                }
+            }
+        }
+        SPEC.save();
+    }
+
+    public static boolean isAnyAllowBossesEnabled() {
+        if (!isLoaded()) {
+            return false;
+        }
+        for (ModConfigSpec.BooleanValue flag : ALL_ALLOW_BOSSES_FLAGS) {
+            if (flag.get()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void setAllAllowBosses(boolean allow) {
+        if (!isLoaded()) {
+            return;
+        }
+        for (ModConfigSpec.BooleanValue flag : ALL_ALLOW_BOSSES_FLAGS) {
+            flag.set(allow);
+        }
+        SPEC.save();
+    }
+
+    /**
+     * 检查当前是否处于“全局防地形破坏/安全交互模式”。
+     */
+    public static boolean isTerrainSafeModeActive() {
+        if (!isLoaded()) {
+            return false;
+        }
+        boolean coreSafe = !PAYLOAD_SHOT_ALLOW_PLACE_BLOCKS.get()
+                && !PAYLOAD_SHOT_ALLOW_WORLD_INTERACTIONS.get()
+                && !PAYLOAD_SHOT_ALLOW_DESTRUCTIVE_ENDGAME_EXPLOSIONS.get();
+        boolean compatSafe = !LiziCompatConfig.isLoaded()
+                || (LiziCompatConfig.MEKANISM_ANTIMATTER_TERRAIN_ERASE_TIER.get() == LiziCompatConfig.TerrainEraseTier.NONE
+                && !LiziCompatConfig.MEKANISM_ALLOW_ENVIRONMENTAL_FALLOUT.get());
+        return coreSafe && compatSafe;
+    }
+
+    /**
+     * 一键切换“全局防地形破坏模式”：关闭或恢复方块放置、远程世界交互与终局地形爆炸。
+     */
+    public static void setTerrainSafeMode(boolean safeMode) {
+        if (!isLoaded()) {
+            return;
+        }
+        if (safeMode) {
+            PAYLOAD_SHOT_ALLOW_PLACE_BLOCKS.set(false);
+            PAYLOAD_SHOT_ALLOW_WORLD_INTERACTIONS.set(false);
+            PAYLOAD_SHOT_ALLOW_DESTRUCTIVE_ENDGAME_EXPLOSIONS.set(false);
+            if (LiziCompatConfig.isLoaded()) {
+                LiziCompatConfig.MEKANISM_ANTIMATTER_TERRAIN_ERASE_TIER.set(LiziCompatConfig.TerrainEraseTier.NONE);
+                LiziCompatConfig.MEKANISM_ALLOW_ENVIRONMENTAL_FALLOUT.set(false);
+                LiziCompatConfig.SPEC.save();
+            }
+        } else {
+            PAYLOAD_SHOT_ALLOW_PLACE_BLOCKS.set(true);
+            PAYLOAD_SHOT_ALLOW_WORLD_INTERACTIONS.set(true);
+            PAYLOAD_SHOT_ALLOW_DESTRUCTIVE_ENDGAME_EXPLOSIONS.set(false);
+        }
+        SPEC.save();
+    }
+
+    public static void resetAllToDefaults() {
+        if (!isLoaded()) {
+            return;
+        }
+        LiziCompatConfig.resetConfigTree(SPEC.getValues());
+        SPEC.save();
+    }
+
     /**
      * 每个附魔独立的启用与获取途径配置段。
      */
@@ -1086,13 +1322,26 @@ public final class LiziEnchantmentsConfig {
         public final ModConfigSpec.BooleanValue allowLootAndFishing;
         public final ModConfigSpec.BooleanValue allowFishingOnly;
         private final boolean defaultAllowEnchantingTable;
+        private final boolean defaultAllowVillagerTrade;
+        private final boolean defaultAllowLootAndFishing;
 
         public EnchantmentAccessConfig(ModConfigSpec.Builder builder) {
-            this(builder, true);
+            this(builder, true, true, true);
         }
 
         public EnchantmentAccessConfig(ModConfigSpec.Builder builder, boolean defaultAllowEnchantingTable) {
+            this(builder, defaultAllowEnchantingTable, true, true);
+        }
+
+        public EnchantmentAccessConfig(
+                ModConfigSpec.Builder builder,
+                boolean defaultAllowEnchantingTable,
+                boolean defaultAllowVillagerTrade,
+                boolean defaultAllowLootAndFishing
+        ) {
             this.defaultAllowEnchantingTable = defaultAllowEnchantingTable;
+            this.defaultAllowVillagerTrade = defaultAllowVillagerTrade;
+            this.defaultAllowLootAndFishing = defaultAllowLootAndFishing;
             this.enabled = builder
                     .comment("Master switch for this enchantment. When false, it is excluded from all sources and runtime effects are disabled.")
                     .define("enabled", true);
@@ -1101,10 +1350,10 @@ public final class LiziEnchantmentsConfig {
                     .define("allowEnchantingTable", defaultAllowEnchantingTable);
             this.allowVillagerTrade = builder
                     .comment("Allow obtaining this enchantment from Villager trades (#minecraft:tradeable).")
-                    .define("allowVillagerTrade", true);
+                    .define("allowVillagerTrade", defaultAllowVillagerTrade);
             this.allowLootAndFishing = builder
                     .comment("Allow obtaining this enchantment from chest loot and fishing treasure (#minecraft:on_random_loot).")
-                    .define("allowLootAndFishing", true);
+                    .define("allowLootAndFishing", defaultAllowLootAndFishing);
             this.allowFishingOnly = builder
                     .comment("Optional fishing-only fallback: when allowLootAndFishing is false and this is true, still allows rolling this enchantment from fishing treasure.")
                     .define("allowFishingOnly", false);
@@ -1125,12 +1374,19 @@ public final class LiziEnchantmentsConfig {
             return isEnabled() && !canUseEnchantingTable();
         }
 
+        public void restoreDefaultAcquisition() {
+            this.allowEnchantingTable.set(this.defaultAllowEnchantingTable);
+            this.allowVillagerTrade.set(this.defaultAllowVillagerTrade);
+            this.allowLootAndFishing.set(this.defaultAllowLootAndFishing);
+            this.allowFishingOnly.set(false);
+        }
+
         public boolean canUseVillagerTrade() {
-            return isEnabled() && (!isLoaded() || this.allowVillagerTrade.get());
+            return isEnabled() && (isLoaded() ? this.allowVillagerTrade.get() : this.defaultAllowVillagerTrade);
         }
 
         public boolean canUseLootAndFishing() {
-            return isEnabled() && (!isLoaded() || this.allowLootAndFishing.get());
+            return isEnabled() && (isLoaded() ? this.allowLootAndFishing.get() : this.defaultAllowLootAndFishing);
         }
 
         public boolean isFishingOnlyFallback() {

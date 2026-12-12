@@ -1,17 +1,23 @@
 package com.lizi.enchantments;
 
+import com.lizi.enchantments.client.AntimatterCinematicController;
 import com.lizi.enchantments.client.ClientSlimeBounceHandler;
+import com.lizi.enchantments.client.gui.LiziConfigHomeScreen;
 import com.lizi.enchantments.client.renderer.CapturedMobItemRenderer;
 import com.lizi.enchantments.client.renderer.ImmortalPhantomBladeRenderer;
+import com.lizi.enchantments.client.renderer.MekanismPelletVfxRenderer;
 import com.lizi.enchantments.client.renderer.PhantomBladeRenderer;
 import com.lizi.enchantments.client.renderer.SeismicRippleRenderer;
 import com.lizi.enchantments.client.renderer.SwordArrayControllerRenderer;
 import com.lizi.enchantments.client.renderer.ThrownBlockRenderer;
+import com.lizi.enchantments.client.renderer.ThrownItemPayloadRenderer;
 import com.lizi.enchantments.client.renderer.ThrownPickaxeRenderer;
 import com.lizi.enchantments.client.renderer.ThrownSwordRenderer;
 import com.lizi.enchantments.client.util.SwordTextureColorExtractor;
 import com.lizi.enchantments.event.BladeThrowHandler;
+import com.lizi.enchantments.network.AntimatterEraseVfxPayload;
 import com.lizi.enchantments.network.EarthWaveRipplePayload;
+import com.lizi.enchantments.network.MekanismPelletVfxPayload;
 import com.lizi.enchantments.network.SeismicRipplePayload;
 import com.lizi.enchantments.network.SlimeBouncePayload;
 import com.lizi.enchantments.registry.ModEntities;
@@ -27,7 +33,6 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -37,7 +42,7 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = LiziEnchantments.MOD_ID, dist = Dist.CLIENT)
 public final class LiziEnchantmentsClient {
     public LiziEnchantmentsClient(IEventBus modEventBus, ModContainer container) {
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        container.registerExtensionPoint(IConfigScreenFactory.class, (modContainer, parent) -> new LiziConfigHomeScreen(parent));
         modEventBus.addListener(this::registerEntityRenderers);
         modEventBus.addListener(this::registerClientExtensions);
         modEventBus.addListener(this::registerAdditionalModels);
@@ -45,11 +50,21 @@ public final class LiziEnchantmentsClient {
         EarthWaveRipplePayload.setClientHandler(p ->
                 SeismicRippleRenderer.triggerWaveRow(p.blocks(), p.dirX(), p.dirZ(), p.peakHeight()));
         SlimeBouncePayload.setClientHandler(ClientSlimeBounceHandler::onSlimeBouncePacket);
+        MekanismPelletVfxPayload.setClientHandler(MekanismPelletVfxRenderer::spawnVfx);
+        AntimatterEraseVfxPayload.setClientHandler(MekanismPelletVfxRenderer::spawnEraseVfx);
         NeoForge.EVENT_BUS.addListener(this::onClientLoggingOut);
         NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onRightClickEmptyClient);
         NeoForge.EVENT_BUS.addListener(SeismicRippleRenderer::onClientTickPost);
         NeoForge.EVENT_BUS.addListener(SeismicRippleRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(SeismicRippleRenderer::onLevelUnload);
+        NeoForge.EVENT_BUS.addListener(MekanismPelletVfxRenderer::onClientTickPost);
+        NeoForge.EVENT_BUS.addListener(MekanismPelletVfxRenderer::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(MekanismPelletVfxRenderer::onLevelUnload);
+        NeoForge.EVENT_BUS.addListener(AntimatterCinematicController::onClientTickPost);
+        NeoForge.EVENT_BUS.addListener(AntimatterCinematicController::onRenderGuiPre);
+        NeoForge.EVENT_BUS.addListener(AntimatterCinematicController::onComputeCameraAngles);
+        NeoForge.EVENT_BUS.addListener(AntimatterCinematicController::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(AntimatterCinematicController::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(ClientSlimeBounceHandler::onClientTickPost);
         NeoForge.EVENT_BUS.addListener(ClientSlimeBounceHandler::onLevelUnload);
     }
@@ -57,6 +72,7 @@ public final class LiziEnchantmentsClient {
     private void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.THROWN_SWORD.get(), ThrownSwordRenderer::new);
         event.registerEntityRenderer(ModEntities.THROWN_BLOCK.get(), ThrownBlockRenderer::new);
+        event.registerEntityRenderer(ModEntities.THROWN_ITEM_PAYLOAD.get(), ThrownItemPayloadRenderer::new);
         event.registerEntityRenderer(ModEntities.SWORD_ARRAY_CONTROLLER.get(), SwordArrayControllerRenderer::new);
         event.registerEntityRenderer(ModEntities.PHANTOM_BLADE.get(), PhantomBladeRenderer::new);
         event.registerEntityRenderer(ModEntities.THROWN_PICKAXE.get(), ThrownPickaxeRenderer::new);
@@ -82,6 +98,8 @@ public final class LiziEnchantmentsClient {
         CapturedMobItemRenderer.clearCache();
         SwordTextureColorExtractor.clearCache();
         SeismicRippleRenderer.clear();
+        MekanismPelletVfxRenderer.clear();
+        AntimatterCinematicController.clear();
         ClientSlimeBounceHandler.clear();
     }
 }

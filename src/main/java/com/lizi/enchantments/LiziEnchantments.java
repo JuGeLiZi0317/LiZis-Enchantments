@@ -1,5 +1,7 @@
 package com.lizi.enchantments;
 
+import com.lizi.enchantments.config.LiziClientConfig;
+import com.lizi.enchantments.config.LiziCompatConfig;
 import com.lizi.enchantments.config.LiziEnchantmentsConfig;
 import com.lizi.enchantments.event.ArrowEnchantmentHandler;
 import com.lizi.enchantments.event.BeheadingHandler;
@@ -22,11 +24,14 @@ import com.lizi.enchantments.event.RicochetHandler;
 import com.lizi.enchantments.event.SeismicSlamHandler;
 import com.lizi.enchantments.event.SlimeBounceHandler;
 import com.lizi.enchantments.event.TranspositionHandler;
+import com.lizi.enchantments.network.AntimatterEraseVfxPayload;
 import com.lizi.enchantments.network.EarthWaveRipplePayload;
+import com.lizi.enchantments.network.MekanismPelletVfxPayload;
 import com.lizi.enchantments.network.RecallSwordArrayPayload;
 import com.lizi.enchantments.network.SeismicRipplePayload;
 import com.lizi.enchantments.network.SlimeBouncePayload;
 import com.lizi.enchantments.pack.DynamicTagPack;
+import com.lizi.enchantments.payload.MekanismPayloadBehaviors;
 import com.lizi.enchantments.registry.ModAttachments;
 import com.lizi.enchantments.registry.ModBlocks;
 import com.lizi.enchantments.registry.ModEntities;
@@ -51,8 +56,10 @@ public final class LiziEnchantments {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public LiziEnchantments(IEventBus modEventBus, ModContainer modContainer) {
-        // 注册 COMMON 配置文件（确保在世界加载数据包之前完成读取）
+        // 注册本体、独立联动与客户端舒适度配置文件（确保在世界加载数据包之前完成读取）
         modContainer.registerConfig(ModConfig.Type.COMMON, LiziEnchantmentsConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.COMMON, LiziCompatConfig.SPEC, "lizi_enchantments-compat.toml");
+        modContainer.registerConfig(ModConfig.Type.CLIENT, LiziClientConfig.SPEC);
 
         // 注册 Mod 总线注册表与动态数据包事件
         ModBlocks.BLOCKS.register(modEventBus);
@@ -68,7 +75,10 @@ public final class LiziEnchantments {
         NeoForge.EVENT_BUS.addListener(PayloadShotHandler::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(PayloadShotHandler::onGetProjectile);
         NeoForge.EVENT_BUS.addListener(PayloadShotHandler::onEntityTickPost);
+        NeoForge.EVENT_BUS.addListener(PayloadShotHandler::onExplosionDetonate);
         NeoForge.EVENT_BUS.addListener(PayloadShotHandler::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(MekanismPayloadBehaviors::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(MekanismPayloadBehaviors::onServerStopping);
 
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, RapidBreachHandler::onLivingIncomingDamage);
         NeoForge.EVENT_BUS.addListener(LavaWalkerHandler::onLivingIncomingDamage);
@@ -166,6 +176,16 @@ public final class LiziEnchantments {
                 EarthWaveRipplePayload.TYPE,
                 EarthWaveRipplePayload.STREAM_CODEC,
                 EarthWaveRipplePayload::handleOnClient
+        );
+        registrar.playToClient(
+                MekanismPelletVfxPayload.TYPE,
+                MekanismPelletVfxPayload.STREAM_CODEC,
+                MekanismPelletVfxPayload::handleOnClient
+        );
+        registrar.playToClient(
+                AntimatterEraseVfxPayload.TYPE,
+                AntimatterEraseVfxPayload.STREAM_CODEC,
+                AntimatterEraseVfxPayload::handleOnClient
         );
     }
 }
