@@ -38,12 +38,14 @@ import com.lizi.enchantments.registry.ModEntities;
 import com.lizi.enchantments.registry.ModItems;
 import com.lizi.enchantments.registry.ModLootModifiers;
 import com.mojang.logging.LogUtils;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.slf4j.Logger;
 
@@ -69,6 +71,7 @@ public final class LiziEnchantments {
         ModLootModifiers.LOOT_MODIFIER_SERIALIZERS.register(modEventBus);
         modEventBus.addListener(DynamicTagPack::onAddPackFinders);
         modEventBus.addListener(this::registerPayloads);
+        modEventBus.addListener(this::onBuildCreativeTab);
 
         // 注册游戏运行时事件处理器
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PayloadShotHandler::onEntityJoinLevel);
@@ -153,6 +156,12 @@ public final class LiziEnchantments {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, MedusaGazeHandler::onLivingChangeTarget);
         NeoForge.EVENT_BUS.addListener(MedusaGazeHandler::onLivingIncomingDamage);
         NeoForge.EVENT_BUS.addListener(MedusaGazeHandler::onServerStopping);
+    }
+
+    private void onBuildCreativeTab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(ModItems.ENCHANTMENT_GUIDE.get());
+        }
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {

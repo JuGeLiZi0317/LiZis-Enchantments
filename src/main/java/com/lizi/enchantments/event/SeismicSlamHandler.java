@@ -91,11 +91,13 @@ public final class SeismicSlamHandler {
         );
         event.setDamageMultiplier((float) (event.getDamageMultiplier() * (1.0D - reduction)));
 
-        // 2. 计算震荡半径与基础伤害
+        // 2. 计算震荡半径与基础伤害（伤害上限可随等级按配置放宽，0.0 表示全等级固定封顶）
         double radius = LiziEnchantmentsConfig.SEISMIC_SLAM_BASE_RADIUS.get()
                 + (level - 1) * LiziEnchantmentsConfig.SEISMIC_SLAM_RADIUS_PER_LEVEL.get();
+        double effectiveMaxDamage = LiziEnchantmentsConfig.SEISMIC_SLAM_MAX_DAMAGE.get()
+                * (1.0D + (level - 1) * LiziEnchantmentsConfig.SEISMIC_SLAM_MAX_DAMAGE_BONUS_PER_LEVEL.get());
         double baseDamage = Math.min(
-                LiziEnchantmentsConfig.SEISMIC_SLAM_MAX_DAMAGE.get(),
+                effectiveMaxDamage,
                 (distance - minFall)
                         * LiziEnchantmentsConfig.SEISMIC_SLAM_DAMAGE_PER_FALL_BLOCK.get()
                         * (1.0D + (level - 1) * LiziEnchantmentsConfig.SEISMIC_SLAM_DAMAGE_SCALE_PER_LEVEL.get())

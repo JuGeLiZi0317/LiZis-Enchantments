@@ -47,6 +47,7 @@ public class ThrownItemPayloadEntity extends Projectile {
 
     private boolean creativeCopy = false;
     private float damageMultiplier = 1.0F;
+    private float maxDamageMultiplier = 1.0F;
     private float chargeFactor = 1.0F;
     private double launchY = 0.0D;
     private int flightTicks = 0;
@@ -153,9 +154,14 @@ public class ThrownItemPayloadEntity extends Projectile {
         return this.entityData.get(DATA_WEIGHTLESS);
     }
 
+    public void setMaxDamageMultiplier(float multiplier) {
+        this.maxDamageMultiplier = Math.max(0.1F, multiplier);
+    }
+
     public float scaleAndClampDamage(float baseDamage) {
         float configScale = (float) LiziEnchantmentsConfig.PAYLOAD_SHOT_ITEM_DAMAGE_SCALE.get().doubleValue();
-        float maxDamage = (float) LiziEnchantmentsConfig.PAYLOAD_SHOT_MAX_ITEM_IMPACT_DAMAGE.get().doubleValue();
+        float maxDamage = (float) LiziEnchantmentsConfig.PAYLOAD_SHOT_MAX_ITEM_IMPACT_DAMAGE.get().doubleValue()
+                * this.maxDamageMultiplier;
         float scaled = baseDamage * this.chargeFactor * this.damageMultiplier * configScale;
         return Mth.clamp(scaled, 0.0F, maxDamage);
     }
@@ -276,6 +282,7 @@ public class ThrownItemPayloadEntity extends Projectile {
         compound.putInt("HomingLevel", this.getHomingLevel());
         compound.putBoolean("Weightless", this.isWeightlessFlight());
         compound.putFloat("DamageMultiplier", this.damageMultiplier);
+        compound.putFloat("MaxDamageMultiplier", this.maxDamageMultiplier);
         compound.putFloat("ChargeFactor", this.chargeFactor);
         compound.putDouble("LaunchY", this.launchY);
         compound.putInt("FlightTicks", this.flightTicks);
@@ -296,6 +303,7 @@ public class ThrownItemPayloadEntity extends Projectile {
         boolean weightless = compound.getBoolean("Weightless");
         this.entityData.set(DATA_WEIGHTLESS, weightless);
         this.damageMultiplier = compound.contains("DamageMultiplier") ? compound.getFloat("DamageMultiplier") : 1.0F;
+        this.maxDamageMultiplier = compound.contains("MaxDamageMultiplier") ? compound.getFloat("MaxDamageMultiplier") : 1.0F;
         this.chargeFactor = compound.contains("ChargeFactor") ? compound.getFloat("ChargeFactor") : 1.0F;
         this.launchY = compound.contains("LaunchY") ? compound.getDouble("LaunchY") : this.getY();
         this.flightTicks = compound.getInt("FlightTicks");

@@ -325,8 +325,10 @@ public final class PayloadShotHandler {
                 && LiziEnchantmentsConfig.PAYLOAD_SHOT_ALLOW_HOMING_PAYLOAD.get())
                 ? ModEnchantments.getEnchantmentLevel(weapon, ModEnchantments.HOMING)
                 : 0;
-        double velocityMult = 1.0D + Math.max(0, payloadLevel - 1) * 0.2D;
-        float damageMult = 1.0F + Math.max(0, payloadLevel - 1) * 0.25F;
+        int bonusLevels = Math.max(0, payloadLevel - 1);
+        double velocityMult = 1.0D + bonusLevels * LiziEnchantmentsConfig.PAYLOAD_SHOT_VELOCITY_BONUS_PER_LEVEL.get();
+        float damageMult = (float) (1.0D + bonusLevels * LiziEnchantmentsConfig.PAYLOAD_SHOT_DAMAGE_BONUS_PER_LEVEL.get());
+        float maxDamageMult = (float) (1.0D + bonusLevels * LiziEnchantmentsConfig.PAYLOAD_SHOT_MAX_DAMAGE_BONUS_PER_LEVEL.get());
         Vec3 rawVel = arrow.getDeltaMovement();
         float chargeFactor = Mth.clamp((float) (rawVel.length() / 3.0D), 0.35F, 1.25F);
         Vec3 launchPos = arrow.position();
@@ -354,6 +356,7 @@ public final class PayloadShotHandler {
                         false,
                         homingLevel
                 );
+                secondary.setMaxDamageMultiplier(maxDamageMult);
                 secondary.setPos(launchPos);
                 secondary.setDeltaMovement(launchVel);
                 serverLevel.addFreshEntity(secondary);
@@ -380,6 +383,7 @@ public final class PayloadShotHandler {
                         chargeFactor,
                         homingLevel
                 );
+                secondaryItem.setMaxDamageMultiplier(maxDamageMult);
                 secondaryItem.setPos(launchPos);
                 secondaryItem.setLaunchY(launchPos.y);
                 secondaryItem.setDeltaMovement(itemVel);
@@ -409,7 +413,7 @@ public final class PayloadShotHandler {
             BlockState blockState = blockItem.getBlock().defaultBlockState();
             ItemStack blockStack = offhand.copyWithCount(1);
 
-            launchPrimaryBlock(serverLevel, player, blockState, blockStack, launchPos, launchVel, weightless, damageMult, homingLevel);
+            launchPrimaryBlock(serverLevel, player, blockState, blockStack, launchPos, launchVel, weightless, damageMult, maxDamageMult, homingLevel);
             if (!player.hasInfiniteMaterials()) {
                 offhand.shrink(1);
             }
@@ -440,6 +444,7 @@ public final class PayloadShotHandler {
                         chargeFactor,
                         homingLevel
                 );
+                thrownItem.setMaxDamageMultiplier(maxDamageMult);
                 thrownItem.setPos(launchPos);
                 thrownItem.setLaunchY(launchPos.y);
                 thrownItem.setDeltaMovement(itemVel);
@@ -462,6 +467,7 @@ public final class PayloadShotHandler {
             Vec3 vel,
             boolean weightless,
             float damageMult,
+            float maxDamageMult,
             int homingLevel
     ) {
         // 重火力特例：TNT 发射
@@ -487,6 +493,7 @@ public final class PayloadShotHandler {
             ThrownBlockEntity impactTnt = new ThrownBlockEntity(
                     level, player, blockState, sourceStack, true, weightless, damageMult, true, homingLevel
             );
+            impactTnt.setMaxDamageMultiplier(maxDamageMult);
             impactTnt.setPos(pos);
             impactTnt.setDeltaMovement(vel);
             level.addFreshEntity(impactTnt);
@@ -497,6 +504,7 @@ public final class PayloadShotHandler {
         ThrownBlockEntity thrownBlock = new ThrownBlockEntity(
                 level, player, blockState, sourceStack, true, weightless, damageMult, false, homingLevel
         );
+        thrownBlock.setMaxDamageMultiplier(maxDamageMult);
         thrownBlock.setPos(pos);
         thrownBlock.setDeltaMovement(vel);
         level.addFreshEntity(thrownBlock);

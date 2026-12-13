@@ -69,6 +69,7 @@ public class ThrownBlockEntity extends Projectile {
     private boolean canPlaceBlock = true;
     private boolean impactExplodeTnt = false;
     private float damageMultiplier = 1.0F;
+    private float maxDamageMultiplier = 1.0F;
     private ItemStack sourceStack = ItemStack.EMPTY;
     private int flightTicks = 0;
     private int maxNoGravityTicks = 120;
@@ -121,6 +122,10 @@ public class ThrownBlockEntity extends Projectile {
 
     public boolean isWeightlessFlight() {
         return this.entityData.get(DATA_WEIGHTLESS);
+    }
+
+    public void setMaxDamageMultiplier(float multiplier) {
+        this.maxDamageMultiplier = Math.max(0.1F, multiplier);
     }
 
     @Override
@@ -222,7 +227,8 @@ public class ThrownBlockEntity extends Projectile {
                     * configScale * this.damageMultiplier;
         }
 
-        float maxImpactDamage = (float) LiziEnchantmentsConfig.PAYLOAD_SHOT_MAX_BLOCK_IMPACT_DAMAGE.get().doubleValue();
+        float maxImpactDamage = (float) LiziEnchantmentsConfig.PAYLOAD_SHOT_MAX_BLOCK_IMPACT_DAMAGE.get().doubleValue()
+                * this.maxDamageMultiplier;
         damage = Math.min(damage, maxImpactDamage);
 
         DamageSource damageSource = isAnvil
@@ -607,6 +613,7 @@ public class ThrownBlockEntity extends Projectile {
         compound.putBoolean("CanPlaceBlock", this.canPlaceBlock);
         compound.putBoolean("ImpactExplodeTnt", this.impactExplodeTnt);
         compound.putFloat("DamageMultiplier", this.damageMultiplier);
+        compound.putFloat("MaxDamageMultiplier", this.maxDamageMultiplier);
         compound.putBoolean("Weightless", this.isWeightlessFlight());
         compound.putInt("FlightTicks", this.flightTicks);
         compound.putInt("MaxNoGravityTicks", this.maxNoGravityTicks);
@@ -626,6 +633,7 @@ public class ThrownBlockEntity extends Projectile {
         this.canPlaceBlock = !compound.contains("CanPlaceBlock") || compound.getBoolean("CanPlaceBlock");
         this.impactExplodeTnt = compound.getBoolean("ImpactExplodeTnt");
         this.damageMultiplier = compound.contains("DamageMultiplier") ? compound.getFloat("DamageMultiplier") : 1.0F;
+        this.maxDamageMultiplier = compound.contains("MaxDamageMultiplier") ? compound.getFloat("MaxDamageMultiplier") : 1.0F;
         boolean weightless = compound.getBoolean("Weightless");
         this.entityData.set(DATA_WEIGHTLESS, weightless);
         this.flightTicks = compound.getInt("FlightTicks");

@@ -2,6 +2,7 @@ package com.lizi.enchantments.registry;
 
 import com.lizi.enchantments.LiziEnchantments;
 import com.lizi.enchantments.item.CapturedMobItem;
+import com.lizi.enchantments.item.EnchantmentGuideItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -15,6 +16,11 @@ public final class ModItems {
     public static final DeferredItem<CapturedMobItem> CAPTURED_MOB = ITEMS.register(
             "captured_mob",
             () -> new CapturedMobItem(new Item.Properties().stacksTo(1))
+    );
+
+    public static final DeferredItem<EnchantmentGuideItem> ENCHANTMENT_GUIDE = ITEMS.register(
+            "enchantment_guide",
+            () -> new EnchantmentGuideItem(new Item.Properties())
     );
 
     private ModItems() {

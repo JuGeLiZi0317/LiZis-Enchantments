@@ -94,6 +94,9 @@ public final class LiziEnchantmentsConfig {
     public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_ALLOW_DESTRUCTIVE_ENDGAME_EXPLOSIONS;
     public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_CONSUME_ENDGAME_RELICS;
     public static final ModConfigSpec.BooleanValue PAYLOAD_SHOT_ALLOW_SPAWN_EGG_LAUNCH;
+    public static final ModConfigSpec.DoubleValue PAYLOAD_SHOT_VELOCITY_BONUS_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue PAYLOAD_SHOT_DAMAGE_BONUS_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue PAYLOAD_SHOT_MAX_DAMAGE_BONUS_PER_LEVEL;
 
     // 斩首专属配置
     public static final ModConfigSpec.DoubleValue BEHEADING_BASE_CHANCE;
@@ -189,6 +192,7 @@ public final class LiziEnchantmentsConfig {
     public static final ModConfigSpec.DoubleValue SEISMIC_SLAM_DAMAGE_PER_FALL_BLOCK;
     public static final ModConfigSpec.DoubleValue SEISMIC_SLAM_DAMAGE_SCALE_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue SEISMIC_SLAM_MAX_DAMAGE;
+    public static final ModConfigSpec.DoubleValue SEISMIC_SLAM_MAX_DAMAGE_BONUS_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue SEISMIC_SLAM_FALL_DAMAGE_REDUCTION_BASE;
     public static final ModConfigSpec.DoubleValue SEISMIC_SLAM_FALL_DAMAGE_REDUCTION_PER_LEVEL;
     public static final ModConfigSpec.BooleanValue SEISMIC_SLAM_HOSTILE_ONLY;
@@ -483,6 +487,15 @@ public final class LiziEnchantmentsConfig {
         PAYLOAD_SHOT_ALLOW_SPAWN_EGG_LAUNCH = builder
                 .comment("Allow launching Spawn Eggs from the offhand to spawn their mob at the impact point (respects entityBlacklist and world interaction permissions).")
                 .define("allowSpawnEggLaunch", true);
+        PAYLOAD_SHOT_VELOCITY_BONUS_PER_LEVEL = builder
+                .comment("Additional launch velocity multiplier per Payload Shot level above I (e.g. 0.20 => 1.0x / 1.2x / 1.4x at levels I-III).")
+                .defineInRange("velocityBonusPerLevel", 0.20D, 0.0D, 1.0D);
+        PAYLOAD_SHOT_DAMAGE_BONUS_PER_LEVEL = builder
+                .comment("Additional kinetic impact damage multiplier per Payload Shot level above I (e.g. 0.25 => 1.0x / 1.25x / 1.5x at levels I-III).")
+                .defineInRange("damageBonusPerLevel", 0.25D, 0.0D, 2.0D);
+        PAYLOAD_SHOT_MAX_DAMAGE_BONUS_PER_LEVEL = builder
+                .comment("Additional damage cap scaling per Payload Shot level above I for both block and item impact caps (e.g. 0.25 => 20/25/30 block cap, 30/37.5/45 item cap; set 0.0 for a flat cap across all levels).")
+                .defineInRange("maxDamageBonusPerLevel", 0.25D, 0.0D, 2.0D);
         builder.pop();
 
         // ==================== 斩首 (beheading) ====================
@@ -756,8 +769,11 @@ public final class LiziEnchantmentsConfig {
                 .comment("Additional shockwave damage scaling per Seismic Slam level above I.")
                 .defineInRange("damageScalePerLevel", 0.25D, 0.0D, 2.0D);
         SEISMIC_SLAM_MAX_DAMAGE = builder
-                .comment("Maximum cap on shockwave damage to prevent one-shotting bosses from build height.")
+                .comment("Base maximum cap on shockwave damage at Seismic Slam I to prevent one-shotting bosses from build height.")
                 .defineInRange("maxDamage", 30.0D, 5.0D, 500.0D);
+        SEISMIC_SLAM_MAX_DAMAGE_BONUS_PER_LEVEL = builder
+                .comment("Additional shockwave damage cap scaling per Seismic Slam level above I (e.g. 0.25 => 30/37.5/45 at levels I-III; set 0.0 for a flat cap across all levels).")
+                .defineInRange("maxDamageBonusPerLevel", 0.25D, 0.0D, 2.0D);
         SEISMIC_SLAM_FALL_DAMAGE_REDUCTION_BASE = builder
                 .comment("Base fraction of self fall damage negated when Seismic Slam triggers.")
                 .defineInRange("fallDamageReductionBase", 0.4D, 0.0D, 1.0D);
