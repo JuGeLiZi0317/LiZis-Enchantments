@@ -1,5 +1,7 @@
 package com.lizi.enchantments.event;
 
+import com.lizi.enchantments.LiziEnchantments;
+import com.lizi.enchantments.api.LiziAnimationApi;
 import com.lizi.enchantments.config.LiziEnchantmentsConfig;
 import com.lizi.enchantments.entity.ImmortalSwordControllerEntity;
 import com.lizi.enchantments.entity.SwordArrayControllerEntity;
@@ -7,7 +9,10 @@ import com.lizi.enchantments.entity.ThrownPickaxeEntity;
 import com.lizi.enchantments.entity.ThrownSwordEntity;
 import com.lizi.enchantments.network.RecallSwordArrayPayload;
 import com.lizi.enchantments.registry.ModEnchantments;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -21,16 +26,33 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * 统一蓄力工具投掷处理器：
- * 分发「投掷之刃 (blade_throw)」、「剑仙诀 (sword_immortal)」与「镐击 (pickaxe_throw)」的右键蓄力与释放，
- * 同时支持潜行空手右键主动召回「剑仙诀」剑阵，并严格保持副手盾牌/食物优先交互。
+ * 分发「投掷之刃 (blade_throw)」、「剑阵 (sword_array)」、「剑仙诀 (sword_immortal)」与「镐击 (pickaxe_throw)」的右键蓄力与释放，
+ * 驱动剑仙诀与剑阵专属 Bedrock 1.8.0 玩家骨骼动画（蓄力 / 释放 / 召回），
+ * 同时支持潜行空手右键主动召回剑阵，并严格保持副手盾牌/食物优先交互。
  */
 public final class BladeThrowHandler {
+    public static final ResourceLocation ANIM_SWORD_IMMORTAL_CHARGE =
+            ResourceLocation.fromNamespaceAndPath(LiziEnchantments.MOD_ID, "animation.sword_immortal_charge");
+    public static final ResourceLocation ANIM_SWORD_IMMORTAL_RELEASE =
+            ResourceLocation.fromNamespaceAndPath(LiziEnchantments.MOD_ID, "animation.sword_immortal_release");
+    public static final ResourceLocation ANIM_SWORD_ARRAY_CHARGE =
+            ResourceLocation.fromNamespaceAndPath(LiziEnchantments.MOD_ID, "animation.sword_array_charge");
+    public static final ResourceLocation ANIM_SWORD_ARRAY_RELEASE =
+            ResourceLocation.fromNamespaceAndPath(LiziEnchantments.MOD_ID, "animation.sword_array_release");
+    public static final ResourceLocation ANIM_SWORD_ARRAY_RECALL =
+            ResourceLocation.fromNamespaceAndPath(LiziEnchantments.MOD_ID, "animation.sword_array_recall");
+
+    /** 服务端追踪正在播放蓄力骨骼动画的玩家，用于切槽/丢弃/打断时安全兜底停止动画。 */
+    private static final Map<UUID, ResourceLocation> ACTIVE_CHARGE_ANIMATIONS = new ConcurrentHashMap<>();
+
     private BladeThrowHandler() {
     }
 
@@ -62,6 +84,9 @@ public final class BladeThrowHandler {
         }
 
         player.startUsingItem(InteractionHand.MAIN_HAND);
+        if (player instanceof ServerPlayer serverPlayer) {
+            startSwordChargeAnimationIfApplicable(serverPlayer, mainHand);
+        }
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -97,7 +122,49 @@ public final class BladeThrowHandler {
         }
     }
 
+    /**
+     * 服务端每 Tick 检查蓄力被打断（切快捷栏、丢弃物品、死亡等未触发 Stop 事件的情况），安全淡出蓄力动画。
+     */
+    public static void onPlayerTickPost(PlayerTickEvent.Post event) {
+        if (ACTIVE_CHARGE_ANIMATIONS.isEmpty()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        UUID playerId = serverPlayer.getUUID();
+        ResourceLocation activeChargeAnim = ACTIVE_CHARGE_ANIMATIONS.get(playerId);
+        if (activeChargeAnim == null) {
+            return;
+        }
+        boolean stillChargingSame = serverPlayer.isUsingItem()
+                && serverPlayer.getUsedItemHand() == InteractionHand.MAIN_HAND
+                && matchesChargeAnimation(serverPlayer.getUseItem(), activeChargeAnim);
+        if (!stillChargingSame) {
+            if (ACTIVE_CHARGE_ANIMATIONS.remove(playerId, activeChargeAnim)) {
+                LiziAnimationApi.stopAnimation(serverPlayer, activeChargeAnim, 0.10F);
+            }
+        }
+    }
+
+    private static boolean matchesChargeAnimation(ItemStack stack, ResourceLocation activeChargeAnim) {
+        if (ANIM_SWORD_IMMORTAL_CHARGE.equals(activeChargeAnim)) {
+            return LiziEnchantmentsConfig.SWORD_IMMORTAL.isEnabled()
+                    && ModEnchantments.getEnchantmentLevel(stack, ModEnchantments.SWORD_IMMORTAL) > 0;
+        }
+        if (ANIM_SWORD_ARRAY_CHARGE.equals(activeChargeAnim)) {
+            return LiziEnchantmentsConfig.SWORD_ARRAY.isEnabled()
+                    && ModEnchantments.getEnchantmentLevel(stack, ModEnchantments.SWORD_ARRAY) > 0;
+        }
+        return false;
+    }
+
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        ACTIVE_CHARGE_ANIMATIONS.remove(event.getEntity().getUUID());
+    }
+
     public static void onServerStopping(ServerStoppingEvent event) {
+        ACTIVE_CHARGE_ANIMATIONS.clear();
         SwordArrayControllerEntity.clearServerCache();
         ImmortalSwordControllerEntity.clearServerCache();
     }
@@ -121,9 +188,15 @@ public final class BladeThrowHandler {
         if (LiziEnchantmentsConfig.SWORD_IMMORTAL.isEnabled()) {
             int immortalLevel = ModEnchantments.getEnchantmentLevel(stack, ModEnchantments.SWORD_IMMORTAL);
             if (immortalLevel > 0) {
-                if (chargeTicks >= LiziEnchantmentsConfig.SWORD_IMMORTAL_MIN_CHARGE_TICKS.get()
-                        && ImmortalSwordControllerEntity.canPlayerStartSwordImmortal(player, stack)) {
-                    activateSwordImmortalHalo(player, stack, immortalLevel);
+                if (player instanceof ServerPlayer serverPlayer) {
+                    ACTIVE_CHARGE_ANIMATIONS.remove(serverPlayer.getUUID());
+                    if (chargeTicks >= LiziEnchantmentsConfig.SWORD_IMMORTAL_MIN_CHARGE_TICKS.get()
+                            && ImmortalSwordControllerEntity.canPlayerStartSwordImmortal(serverPlayer, stack)
+                            && activateSwordImmortalHalo(serverPlayer, stack, immortalLevel)) {
+                        LiziAnimationApi.playAnimation(serverPlayer, ANIM_SWORD_IMMORTAL_RELEASE, 0.06F);
+                    } else {
+                        LiziAnimationApi.stopAnimation(serverPlayer, ANIM_SWORD_IMMORTAL_CHARGE, 0.12F);
+                    }
                 }
                 return;
             }
@@ -133,8 +206,14 @@ public final class BladeThrowHandler {
         if (LiziEnchantmentsConfig.SWORD_ARRAY.isEnabled()) {
             int arrayLevel = ModEnchantments.getEnchantmentLevel(stack, ModEnchantments.SWORD_ARRAY);
             if (arrayLevel > 0) {
-                if (chargeTicks >= LiziEnchantmentsConfig.SWORD_ARRAY_MIN_CHARGE_TICKS.get()) {
-                    deploySwordArray(player, stack, arrayLevel);
+                if (player instanceof ServerPlayer serverPlayer) {
+                    ACTIVE_CHARGE_ANIMATIONS.remove(serverPlayer.getUUID());
+                    if (chargeTicks >= LiziEnchantmentsConfig.SWORD_ARRAY_MIN_CHARGE_TICKS.get()) {
+                        deploySwordArray(serverPlayer, stack, arrayLevel);
+                        LiziAnimationApi.playAnimation(serverPlayer, ANIM_SWORD_ARRAY_RELEASE, 0.05F);
+                    } else {
+                        LiziAnimationApi.stopAnimation(serverPlayer, ANIM_SWORD_ARRAY_CHARGE, 0.12F);
+                    }
                 }
                 return;
             }
@@ -160,10 +239,19 @@ public final class BladeThrowHandler {
         }
     }
 
-    private static void activateSwordImmortalHalo(Player player, ItemStack stack, int immortalLevel) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            return;
+    private static void startSwordChargeAnimationIfApplicable(ServerPlayer serverPlayer, ItemStack mainHand) {
+        if (LiziEnchantmentsConfig.SWORD_IMMORTAL.isEnabled()
+                && ModEnchantments.getEnchantmentLevel(mainHand, ModEnchantments.SWORD_IMMORTAL) > 0) {
+            ACTIVE_CHARGE_ANIMATIONS.put(serverPlayer.getUUID(), ANIM_SWORD_IMMORTAL_CHARGE);
+            LiziAnimationApi.playAnimation(serverPlayer, ANIM_SWORD_IMMORTAL_CHARGE, 0.08F);
+        } else if (LiziEnchantmentsConfig.SWORD_ARRAY.isEnabled()
+                && ModEnchantments.getEnchantmentLevel(mainHand, ModEnchantments.SWORD_ARRAY) > 0) {
+            ACTIVE_CHARGE_ANIMATIONS.put(serverPlayer.getUUID(), ANIM_SWORD_ARRAY_CHARGE);
+            LiziAnimationApi.playAnimation(serverPlayer, ANIM_SWORD_ARRAY_CHARGE, 0.08F);
         }
+    }
+
+    private static boolean activateSwordImmortalHalo(ServerPlayer serverPlayer, ItemStack stack, int immortalLevel) {
         ServerLevel serverLevel = serverPlayer.serverLevel();
 
         int totalDurationTicks = LiziEnchantmentsConfig.SWORD_IMMORTAL_DURATION_BASE_TICKS.get()
@@ -184,9 +272,10 @@ public final class BladeThrowHandler {
             serverPlayer.getCooldowns().addCooldown(stack.getItem(), totalDurationTicks);
             ImmortalSwordControllerEntity.registerPlayerActivation(serverPlayer, controller, totalDurationTicks);
             serverPlayer.awardStat(Stats.ITEM_USED.get(stack.getItem()));
-        } else {
-            ImmortalSwordControllerEntity.stripSwordToken(stack, token);
+            return true;
         }
+        ImmortalSwordControllerEntity.stripSwordToken(stack, token);
+        return false;
     }
 
     private static void deploySwordArray(Player player, ItemStack stack, int arrayLevel) {

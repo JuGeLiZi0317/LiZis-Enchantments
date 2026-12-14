@@ -45,7 +45,7 @@ public final class GrimoireRenderPipeline {
         float b = Mth.clamp(bevel, 0.0F, Math.min(w, h) * 0.25F);
         Matrix4f mat = graphics.pose().last().pose();
 
-        begin2D(false);
+        begin2D(graphics, false);
         try {
             // 使用三角形扇形绘制八边形切角面板，实现垂直渐变填充
             BufferBuilder fill = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
@@ -105,7 +105,7 @@ public final class GrimoireRenderPipeline {
             return;
         }
         Matrix4f mat = graphics.pose().last().pose();
-        begin2D(additive);
+        begin2D(graphics, additive);
         try {
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             putVertex(bb, mat, x, y + h, leftColor);
@@ -136,7 +136,7 @@ public final class GrimoireRenderPipeline {
         int edgeColor = argb & 0x00FFFFFF;
         int segments = 16;
 
-        begin2D(additive);
+        begin2D(graphics, additive);
         try {
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
             putVertex(bb, mat, cx, cy, argb);
@@ -172,7 +172,7 @@ public final class GrimoireRenderPipeline {
         float innerR = Math.max(0.0F, radius - thickness * 0.5F);
         float outerR = radius + thickness * 0.5F;
 
-        begin2D(additive);
+        begin2D(graphics, additive);
         try {
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
             for (int i = 0; i <= segments; i++) {
@@ -212,7 +212,7 @@ public final class GrimoireRenderPipeline {
         float ny = dx / len * (thickness * 0.5F);
         Matrix4f mat = graphics.pose().last().pose();
 
-        begin2D(additive);
+        begin2D(graphics, additive);
         try {
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             putVertex(bb, mat, x1 - nx, y1 - ny, startArgb);
@@ -264,7 +264,7 @@ public final class GrimoireRenderPipeline {
     ) {
         Matrix4f mat = graphics.pose().last().pose();
         int segments = 12;
-        begin2D(true);
+        begin2D(graphics, true);
         try {
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
             putVertex(bb, mat, ox, oy, originArgb);
@@ -302,7 +302,10 @@ public final class GrimoireRenderPipeline {
         BufferUploader.drawWithShader(bb.buildOrThrow());
     }
 
-    private static void begin2D(boolean additive) {
+    private static void begin2D(GuiGraphics graphics, boolean additive) {
+        // 先提交 GuiGraphics 缓冲中的前序批次，防止立即绘制与批处理文字/面板层级错位
+        graphics.flush();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.enableBlend();
         if (additive) {
             RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
@@ -315,6 +318,7 @@ public final class GrimoireRenderPipeline {
     }
 
     private static void end2D() {
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();

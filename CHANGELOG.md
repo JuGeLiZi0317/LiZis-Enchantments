@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.0.3 (2026-12-14)
+
+### 新增
+- **内置轻量 Bedrock `1.8.0` 玩家骨骼动画引擎（零外部依赖）与 `LiziAnimationApi`**
+  - 无需 GeckoLib 或 playerAnimator，内置客户端 Bedrock `1.8.0` 动画解析、Cross-Fade 动作平滑过渡、热重载（`F3+T`）与网络同步管线。
+  - 还原 Blockbench 父子骨骼层级（`controller -> body -> head / right_arm / left_arm`）、双腿平滑覆写、外层皮肤同步、左手主手镜像，以及 `right_item` / `left_item` 手持物品虚拟骨骼。
+  - 对外暴露服务端安全公共接口 `com.lizi.enchantments.api.LiziAnimationApi`（`playAnimation` / `stopAnimation`），支持附属模组通过 `assets/<mod_id>/animations/*.animation.json` 跨命名空间共用同一套玩家动画引擎。
+- **「剑仙诀 (`sword_immortal`)」与「剑阵 (`sword_array`)」专属玩家动作**
+  - 彻底替换这两个附魔原有的原版三叉戟举起动画，实装 5 套专属骨骼动作：
+    - 剑仙诀：`animation.sword_immortal_charge`（立剑掐诀蓄势）、`animation.sword_immortal_release`（剑诀开阵绽放）；
+    - 剑阵：`animation.sword_array_charge`（引剑蓄锋）、`animation.sword_array_release`（疾剑布阵敕令）、`animation.sword_array_recall`（潜行空手召回）。
+  - 补全切快捷栏、丢弃物品、玩家死亡及退出时的动画安全打断与模型姿态归位机制。
+
+## v1.0.2 (2026-12-14)
+
+### 新增
+- **非破坏性公共 API 层与本地 Maven 发布（`com.lizi.enchantments:lizi_enchantments`）**
+  - **通用 / 服务端安全 API（`com.lizi.enchantments.api`）**：`LiziEnchantmentApi`（动态标签与掉落途径接入）、`LiziChargeableApi`（蓄力武器 Mixin 扩展点）、`LiziCombatApi`（Boss 保护名单、友伤过滤、安全传送与寻踪转向）、`LiziEffectApi`（地面震荡涟漪网络发包）。
+  - **客户端扩展 API（`com.lizi.enchantments.api.client`）**：`LiziHandbookApi` 与 `LiziGuiRenderApi`，支持附属模组零冲突注册附魔手册专题与词条。
+  - 新增 `docs/API_CONTRACT.md` 与 `docs/DESIGN_BASELINE.md`，配置 `withSourcesJar()` 与 `publishToMavenLocal`。
+
+### 改进
+- **《栗子的附魔手册》UI 架构升级与视觉对比度修复**
+  - 升级为「**顶部模组专题 (`HandbookModule`) + 左侧装备分类 (`HandbookCategory`) + 右侧可滚动详情与拓展卡片 (`DetailSection`)**」三层布局，支持多专题 `<` / `>` 横向翻页与实时交集筛选，并为万象投射挂载分类弹药说明卡片。
+  - 修复二次背景遮罩覆盖与着色状态未复位导致的文字/图标发暗问题，统一高对比三阶文字色阶。
+
 ## v1.0.1 (2026-12-13)
 
 ### 新增

@@ -27,6 +27,7 @@ import com.lizi.enchantments.event.TranspositionHandler;
 import com.lizi.enchantments.network.AntimatterEraseVfxPayload;
 import com.lizi.enchantments.network.EarthWaveRipplePayload;
 import com.lizi.enchantments.network.MekanismPelletVfxPayload;
+import com.lizi.enchantments.network.PlayerAnimationPayload;
 import com.lizi.enchantments.network.RecallSwordArrayPayload;
 import com.lizi.enchantments.network.SeismicRipplePayload;
 import com.lizi.enchantments.network.SlimeBouncePayload;
@@ -99,6 +100,8 @@ public final class LiziEnchantments {
         NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onRightClickItem);
         NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onRightClickBlockRecall);
         NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onUseItemStop);
+        NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onPlayerTickPost);
+        NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onServerStopping);
 
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ParryHandler::onProjectileImpact);
@@ -195,6 +198,11 @@ public final class LiziEnchantments {
                 AntimatterEraseVfxPayload.TYPE,
                 AntimatterEraseVfxPayload.STREAM_CODEC,
                 AntimatterEraseVfxPayload::handleOnClient
+        );
+        registrar.playToClient(
+                PlayerAnimationPayload.TYPE,
+                PlayerAnimationPayload.STREAM_CODEC,
+                PlayerAnimationPayload::handleOnClient
         );
     }
 }

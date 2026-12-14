@@ -1,6 +1,7 @@
 package com.lizi.enchantments.client.gui.grimoire;
 
 import com.lizi.enchantments.LiziEnchantments;
+import com.lizi.enchantments.api.client.LiziHandbookApi;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -31,8 +32,9 @@ public final class GrimoireTooltipHotkeyHandler {
     }
 
     public static void onItemTooltip(ItemTooltipEvent event) {
-        String key = findFirstLiziEnchantmentPath(event.getItemStack());
-        if (key != null) {
+        CoreHandbookEntries.ensureRegistered();
+        ResourceLocation id = findFirstSupportedEnchantmentId(event.getItemStack());
+        if (id != null) {
             event.getToolTip().add(Component.translatable("lizi_enchantments.grimoire.tooltip.hotkey")
                     .withStyle(ChatFormatting.DARK_AQUA));
         }
@@ -49,34 +51,36 @@ public final class GrimoireTooltipHotkeyHandler {
         if (hovered == null || !hovered.hasItem()) {
             return;
         }
-        String key = findFirstLiziEnchantmentPath(hovered.getItem());
-        if (key == null) {
+        CoreHandbookEntries.ensureRegistered();
+        ResourceLocation id = findFirstSupportedEnchantmentId(hovered.getItem());
+        if (id == null) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        mc.setScreen(new EnchantmentGrimoireScreen(containerScreen, key));
+        mc.setScreen(new EnchantmentGrimoireScreen(containerScreen, id));
         event.setCanceled(true);
     }
 
-    private static String findFirstLiziEnchantmentPath(ItemStack stack) {
+    private static ResourceLocation findFirstSupportedEnchantmentId(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        String fromRegular = extractFirstLiziKey(stack.get(DataComponents.ENCHANTMENTS));
+        ResourceLocation fromRegular = extractFirstSupportedId(stack.get(DataComponents.ENCHANTMENTS));
         if (fromRegular != null) {
             return fromRegular;
         }
-        return extractFirstLiziKey(stack.get(DataComponents.STORED_ENCHANTMENTS));
+        return extractFirstSupportedId(stack.get(DataComponents.STORED_ENCHANTMENTS));
     }
 
-    private static String extractFirstLiziKey(ItemEnchantments enchantments) {
+    private static ResourceLocation extractFirstSupportedId(ItemEnchantments enchantments) {
         if (enchantments == null || enchantments.isEmpty()) {
             return null;
         }
         for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
             ResourceLocation id = entry.getKey().unwrapKey().map(ResourceKey::location).orElse(null);
-            if (id != null && LiziEnchantments.MOD_ID.equals(id.getNamespace())) {
-                return id.getPath();
+            if (id != null && (LiziEnchantments.MOD_ID.equals(id.getNamespace())
+                    || LiziHandbookApi.findEntryByEnchantment(id).isPresent())) {
+                return id;
             }
         }
         return null;

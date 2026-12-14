@@ -1,6 +1,8 @@
 package com.lizi.enchantments.entity;
 
+import com.lizi.enchantments.api.LiziAnimationApi;
 import com.lizi.enchantments.config.LiziEnchantmentsConfig;
+import com.lizi.enchantments.event.BladeThrowHandler;
 import com.lizi.enchantments.registry.ModEntities;
 import com.lizi.enchantments.util.WeaponDamageHelper;
 import java.util.ArrayDeque;
@@ -131,6 +133,9 @@ public class SwordArrayControllerEntity extends Entity {
                 controller.requestRecall();
                 recalledAny = true;
             }
+        }
+        if (recalledAny) {
+            LiziAnimationApi.playAnimation(player, BladeThrowHandler.ANIM_SWORD_ARRAY_RECALL, 0.06F);
         }
         return recalledAny;
     }

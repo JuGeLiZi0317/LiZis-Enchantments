@@ -6,6 +6,10 @@
   "mixins": [
     "ItemStackMixin"
   ],
+  "client": [
+    "client.PlayerModelMixin",
+    "client.ItemInHandLayerMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

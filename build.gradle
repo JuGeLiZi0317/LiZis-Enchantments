@@ -36,7 +36,10 @@ base {
 }
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -164,14 +167,18 @@ sourceSets.main.resources.srcDir generateModMetadata
 // To avoid having to run "generateModMetadata" manually, make it run on every project reload
 neoForge.ideSyncTask generateModMetadata
 
-// Example configuration to allow publishing using the maven-publish plugin
+// 发布到本地 Maven 仓库（./gradlew publishToMavenLocal），供独立附属模组通过 mavenLocal() 引入依赖
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
             from components.java
+            groupId = mod_group_id
+            artifactId = mod_id
+            version = mod_version
         }
     }
     repositories {
+        mavenLocal()
         maven {
             url = "file://${project.projectDir}/repo"
         }

@@ -1,5 +1,6 @@
 package com.lizi.enchantments.loot;
 
+import com.lizi.enchantments.api.LiziEnchantmentApi;
 import com.lizi.enchantments.config.LiziEnchantmentsConfig;
 import com.lizi.enchantments.registry.ModEnchantments;
 import com.mojang.serialization.MapCodec;
@@ -155,6 +156,11 @@ public final class FishingTreasureLootModifier extends LootModifier {
         }
         if (LiziEnchantmentsConfig.MEDUSA_GAZE.isFishingOnlyFallback()) {
             keys.add(ModEnchantments.MEDUSA_GAZE);
+        }
+        for (LiziEnchantmentApi.EnchantmentTagEntry external : LiziEnchantmentApi.getRegisteredEntries()) {
+            if (external.isFishingOnlyFallback() && !keys.contains(external.key())) {
+                keys.add(external.key());
+            }
         }
         return keys;
     }

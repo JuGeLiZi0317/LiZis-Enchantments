@@ -1,9 +1,11 @@
 package com.lizi.enchantments;
 
+import com.lizi.enchantments.api.client.LiziHandbookApi;
 import com.lizi.enchantments.client.AntimatterCinematicController;
 import com.lizi.enchantments.client.ClientSlimeBounceHandler;
+import com.lizi.enchantments.client.animation.ClientPlayerAnimationManager;
 import com.lizi.enchantments.client.gui.LiziConfigHomeScreen;
-import com.lizi.enchantments.client.gui.grimoire.EnchantmentGrimoireScreen;
+import com.lizi.enchantments.client.gui.grimoire.CoreHandbookEntries;
 import com.lizi.enchantments.client.gui.grimoire.GrimoireTooltipHotkeyHandler;
 import com.lizi.enchantments.client.renderer.CapturedMobItemRenderer;
 import com.lizi.enchantments.client.renderer.ImmortalPhantomBladeRenderer;
@@ -21,20 +23,22 @@ import com.lizi.enchantments.item.EnchantmentGuideItem;
 import com.lizi.enchantments.network.AntimatterEraseVfxPayload;
 import com.lizi.enchantments.network.EarthWaveRipplePayload;
 import com.lizi.enchantments.network.MekanismPelletVfxPayload;
+import com.lizi.enchantments.network.PlayerAnimationPayload;
 import com.lizi.enchantments.network.SeismicRipplePayload;
 import com.lizi.enchantments.network.SlimeBouncePayload;
 import com.lizi.enchantments.registry.ModEntities;
 import com.lizi.enchantments.registry.ModItems;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
@@ -47,6 +51,8 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class LiziEnchantmentsClient {
     public LiziEnchantmentsClient(IEventBus modEventBus, ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, (modContainer, parent) -> new LiziConfigHomeScreen(parent));
+        modEventBus.addListener(this::onClientSetup);
+        modEventBus.addListener(this::registerClientReloadListeners);
         modEventBus.addListener(this::registerEntityRenderers);
         modEventBus.addListener(this::registerClientExtensions);
         modEventBus.addListener(this::registerAdditionalModels);
@@ -56,8 +62,8 @@ public final class LiziEnchantmentsClient {
         SlimeBouncePayload.setClientHandler(ClientSlimeBounceHandler::onSlimeBouncePacket);
         MekanismPelletVfxPayload.setClientHandler(MekanismPelletVfxRenderer::spawnVfx);
         AntimatterEraseVfxPayload.setClientHandler(MekanismPelletVfxRenderer::spawnEraseVfx);
-        EnchantmentGuideItem.setClientOpenHandler(player ->
-                Minecraft.getInstance().setScreen(new EnchantmentGrimoireScreen(null, null)));
+        PlayerAnimationPayload.setClientHandler(ClientPlayerAnimationManager::handlePayload);
+        EnchantmentGuideItem.setClientOpenHandler(player -> LiziHandbookApi.openHandbook(null));
         NeoForge.EVENT_BUS.addListener(this::onClientLoggingOut);
         NeoForge.EVENT_BUS.addListener(GrimoireTooltipHotkeyHandler::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(GrimoireTooltipHotkeyHandler::onScreenKeyPressedPre);
@@ -75,6 +81,15 @@ public final class LiziEnchantmentsClient {
         NeoForge.EVENT_BUS.addListener(AntimatterCinematicController::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(ClientSlimeBounceHandler::onClientTickPost);
         NeoForge.EVENT_BUS.addListener(ClientSlimeBounceHandler::onLevelUnload);
+        NeoForge.EVENT_BUS.addListener(ClientPlayerAnimationManager::onLevelUnload);
+    }
+
+    private void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(CoreHandbookEntries::ensureRegistered);
+    }
+
+    private void registerClientReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(ClientPlayerAnimationManager.INSTANCE);
     }
 
     private void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -109,5 +124,6 @@ public final class LiziEnchantmentsClient {
         MekanismPelletVfxRenderer.clear();
         AntimatterCinematicController.clear();
         ClientSlimeBounceHandler.clear();
+        ClientPlayerAnimationManager.clear();
     }
 }

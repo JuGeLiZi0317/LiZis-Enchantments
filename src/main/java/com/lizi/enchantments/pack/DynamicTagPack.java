@@ -5,12 +5,14 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lizi.enchantments.LiziEnchantments;
+import com.lizi.enchantments.api.LiziEnchantmentApi;
 import com.lizi.enchantments.config.LiziEnchantmentsConfig;
 import com.lizi.enchantments.registry.ModEnchantments;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -151,26 +153,41 @@ public final class DynamicTagPack {
     );
 
     private static List<ResourceKey<Enchantment>> collectEnchantments(
-            Predicate<LiziEnchantmentsConfig.EnchantmentAccessConfig> predicate
+            Predicate<LiziEnchantmentsConfig.EnchantmentAccessConfig> builtinPredicate,
+            Predicate<LiziEnchantmentApi.EnchantmentTagEntry> externalPredicate
     ) {
+        Set<ResourceLocation> seen = new LinkedHashSet<>();
         List<ResourceKey<Enchantment>> list = new ArrayList<>(MANAGED_ENCHANTMENTS.size());
         for (ManagedEnchantment entry : MANAGED_ENCHANTMENTS) {
-            if (predicate.test(entry.access())) {
+            if (builtinPredicate.test(entry.access()) && seen.add(entry.key().location())) {
                 list.add(entry.key());
+            }
+        }
+        for (LiziEnchantmentApi.EnchantmentTagEntry external : LiziEnchantmentApi.getRegisteredEntries()) {
+            if (externalPredicate.test(external) && seen.add(external.key().location())) {
+                list.add(external.key());
             }
         }
         return list;
     }
 
     private static Map<ResourceLocation, byte[]> generateDynamicTagFiles() {
-        List<ResourceKey<Enchantment>> enchantingTable =
-                collectEnchantments(LiziEnchantmentsConfig.EnchantmentAccessConfig::canUseEnchantingTable);
-        List<ResourceKey<Enchantment>> tradeable =
-                collectEnchantments(LiziEnchantmentsConfig.EnchantmentAccessConfig::canUseVillagerTrade);
-        List<ResourceKey<Enchantment>> onRandomLoot =
-                collectEnchantments(LiziEnchantmentsConfig.EnchantmentAccessConfig::canUseLootAndFishing);
-        List<ResourceKey<Enchantment>> treasure =
-                collectEnchantments(LiziEnchantmentsConfig.EnchantmentAccessConfig::isTreasureEnchantment);
+        List<ResourceKey<Enchantment>> enchantingTable = collectEnchantments(
+                LiziEnchantmentsConfig.EnchantmentAccessConfig::canUseEnchantingTable,
+                LiziEnchantmentApi.EnchantmentTagEntry::canUseEnchantingTable
+        );
+        List<ResourceKey<Enchantment>> tradeable = collectEnchantments(
+                LiziEnchantmentsConfig.EnchantmentAccessConfig::canUseVillagerTrade,
+                LiziEnchantmentApi.EnchantmentTagEntry::canUseVillagerTrade
+        );
+        List<ResourceKey<Enchantment>> onRandomLoot = collectEnchantments(
+                LiziEnchantmentsConfig.EnchantmentAccessConfig::canUseLootAndFishing,
+                LiziEnchantmentApi.EnchantmentTagEntry::canUseLootAndFishing
+        );
+        List<ResourceKey<Enchantment>> treasure = collectEnchantments(
+                LiziEnchantmentsConfig.EnchantmentAccessConfig::isTreasureEnchantment,
+                LiziEnchantmentApi.EnchantmentTagEntry::isTreasureEnchantment
+        );
 
         return Map.of(
                 TAG_IN_ENCHANTING_TABLE, buildTagBytes("in_enchanting_table", enchantingTable),
