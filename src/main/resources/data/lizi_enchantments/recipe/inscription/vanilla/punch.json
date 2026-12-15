@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:punch",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:piston", "count": 1 },
+    { "item": "minecraft:iron_ingot", "count": 2 }
+  ],
+  "xp_cost": 4
+}

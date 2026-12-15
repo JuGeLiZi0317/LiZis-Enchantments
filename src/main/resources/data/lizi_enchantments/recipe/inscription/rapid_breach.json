@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:rapid_breach",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:redstone_block", "count": 1 },
+    { "item": "minecraft:sugar", "count": 4 }
+  ],
+  "xp_cost": 10
+}

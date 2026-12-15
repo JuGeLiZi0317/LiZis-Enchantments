@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:fortune",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:emerald", "count": 2 },
+    { "item": "minecraft:lapis_lazuli", "count": 4 }
+  ],
+  "xp_cost": 6
+}

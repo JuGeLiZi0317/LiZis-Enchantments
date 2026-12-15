@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:wind_burst",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:wind_charge", "count": 8 },
+    { "item": "minecraft:breeze_rod", "count": 2 }
+  ],
+  "xp_cost": 12
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:seismic_slam",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:anvil", "count": 1 },
+    { "item": "minecraft:deepslate", "count": 8 }
+  ],
+  "xp_cost": 8
+}

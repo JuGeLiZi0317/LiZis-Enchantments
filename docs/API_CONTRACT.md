@@ -323,3 +323,61 @@ public final class BattleExpansionClient {
     }
 }
 ```
+
+---
+
+## 6. 数据驱动秘传铭刻配方 (`lizi_enchantments:inscription`)
+
+附属模组与整合包**无需编写任何 Java 代码**，只需在数据包 `data/<namespace>/recipe/inscription/<name>.json` 中放置符合下方规范的 JSON 配方，即可自动接入：
+1. **秘传铭刻台（生存模式「铭刻」与「升阶」页签）**；
+2. **《栗子的附魔典》详情页「秘传铭刻配方」触媒展示卡片**（自动经由客户端 `RecipeManager` 同步渲染）。
+
+### 6.1 JSON 结构示例
+
+```json
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_battle_expansion:shockwave_slash",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:iron_sword", "count": 1 },
+    { "tag": "c:gems/amethyst", "count": 4 }
+  ],
+  "xp_cost": 10
+}
+```
+
+### 6.2 字段规范
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+| :--- | :--- | :---: | :---: | :--- |
+| `type` | `string` | 是 | — | 固定为 `"lizi_enchantments:inscription"` |
+| `enchantment` | `ResourceLocation` | 是 | — | 目标附魔的注册 ID（须存在于 `minecraft:enchantment` 注册表） |
+| `treasure` | `boolean` | 否 | `false` | `true` 消耗 `lizi_enchantments:treasure_scroll`（珍宝密卷），`false` 消耗 `lizi_enchantments:common_scroll`（普通密卷）；同时影响升阶与剥离的宝藏级判定 |
+| `materials` | `SizedIngredient[]` | 否 | `[]` | 最多 **2** 项特性材料，采用 NeoForge 1.21.1 扁平 `SizedIngredient` 格式（支持 `item` / `tag` + `count`），槽位匹配支持无序摆放 |
+| `xp_cost` | `int` (`>= 0`) | 否 | `5` | 「铭刻」觉醒 I 级附魔时消耗的经验等级 |
+
+> **说明**：若某条附魔（如原版或其他模组附魔）未提供 `lizi_enchantments:inscription` 配方，在铭刻台「升阶」页签中会自动回退为仅消耗对应密卷 + 青金石 + 经验等级，且不影响「终极灌注」与「剥离」功能。
+
+### 6.3 铭刻黑名单标签与第三方兜底规则
+
+统一配方解析器（`InscriptionRecipeResolver`）在双端严格按以下优先级裁决某条附魔是否可铭刻及所需触媒：
+
+1. **黑名单拦截 (`#lizi_enchantments:inscription_blacklist`)**：
+   - 标签路径：`data/lizi_enchantments/tags/enchantment/inscription_blacklist.json`（默认包含 `#minecraft:curse`）。
+   - 凡命中 `#minecraft:curse` 或 `#lizi_enchantments:inscription_blacklist` 的附魔一律禁止在铭刻台「铭刻」与「附魔典配方卡」中出现，整合包或附属模组可通过 `"replace": false` 追加屏蔽任意强力/机制附魔。
+2. **显式 JSON 配方优先**：
+   - 本体已内置全部 27 个本体附魔与 40 个原版 1.21.1 非诅咒附魔（含重锤 `density`/`breach`/`wind_burst`）配方；
+   - 若配置文件 `inscription_table.allowVanillaInscription = false`（默认 `true`），则隐藏并拒绝全部 `minecraft:` 原版铭刻配方（不影响「升阶」与「终极灌注」）。
+3. **第三方模组动态兜底（默认关闭）**：
+   - 当 `inscription_table.enableFallbackForOtherMods = true`（默认 `false`）且某条附魔**无显式 JSON 配方**、命名空间既非 `minecraft` 也非 `lizi_*`、且未命中黑名单时，自动按以下规则生成兜底配方：
+     - **密卷与经验**：命中 `#minecraft:treasure` 或不在 `#minecraft:in_enchanting_table` 中 → 消耗 `珍宝密卷`（`8` 级经验）；否则消耗 `普通密卷`（`5` 级经验）。
+     - **大类触媒自动推导**（基于 `ItemStack#supportsEnchantment` 探测）：
+       | 装备大类 | 常规密卷触媒 | 珍宝密卷触媒 |
+       | :--- | :--- | :--- |
+       | 武器类（剑/斧/重锤） | 烈焰粉 × 2 + 铁锭 × 4 | 烈焰粉 × 2 + 钻石 × 1 |
+       | 远程类（弓/弩/三叉戟） | 羽毛 × 4 + 铜锭 × 4 | 羽毛 × 4 + 末影珍珠 × 2 |
+       | 防具类（盔甲/盾牌） | 紫水晶碎片 × 4 + 铁锭 × 4 | 紫水晶碎片 × 4 + 幻翼膜 × 2 |
+       | 工具类（镐/铲/锄/钓竿/剪刀） | 红石粉 × 4 + 金锭 × 2 | 红石粉 × 4 + 钻石 × 1 |
+       | 通用 / 未归类 | 紫水晶碎片 × 4 + 绿宝石 × 2 | 紫水晶碎片 × 4 + 钻石 × 1 |
+   - **升阶兜底**：当第三方附魔既无显式 JSON 配方且 `enableFallbackForOtherMods = false` 时，「升阶」页签仍自动回退为“仅需密卷 + 青金石 + 经验”。

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:beheading",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:iron_axe", "count": 1 },
+    { "item": "minecraft:bone_block", "count": 2 }
+  ],
+  "xp_cost": 9
+}

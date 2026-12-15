@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:channeling",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:lightning_rod", "count": 1 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "xp_cost": 6
+}

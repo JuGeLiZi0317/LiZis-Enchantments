@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:slime_bounce",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:slime_block", "count": 2 },
+    { "item": "minecraft:rabbit_foot", "count": 1 }
+  ],
+  "xp_cost": 6
+}

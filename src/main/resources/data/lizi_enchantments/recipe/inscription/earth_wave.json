@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:earth_wave",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:pointed_dripstone", "count": 4 },
+    { "item": "minecraft:deepslate", "count": 8 }
+  ],
+  "xp_cost": 8
+}

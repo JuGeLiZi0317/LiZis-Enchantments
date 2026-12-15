@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:execution",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:ghast_tear", "count": 1 },
+    { "item": "minecraft:diamond", "count": 1 }
+  ],
+  "xp_cost": 10
+}

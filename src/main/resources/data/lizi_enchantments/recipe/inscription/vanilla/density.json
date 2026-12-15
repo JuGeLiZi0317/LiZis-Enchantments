@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:density",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:iron_block", "count": 1 },
+    { "item": "minecraft:deepslate", "count": 8 }
+  ],
+  "xp_cost": 6
+}

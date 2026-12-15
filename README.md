@@ -5,12 +5,25 @@
 [![Java](https://img.shields.io/badge/Java-21-blue?style=flat-square)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
-面向 **Minecraft 1.21.1 (NeoForge)** 的独立数据驱动附魔模组，包含 **27 个**兼顾实战强度、物理连招与沙盒整活趣味的原创附魔，具备**动态内存标签数据包**、**热重载配置**、**宝藏分级双倍村民定价**以及**完整独立服务端联机安全性**。
+面向 **Minecraft 1.21.1 (NeoForge)** 的独立数据驱动附魔模组，包含 **27 个**兼顾实战强度、物理连招与沙盒整活趣味的原创附魔，并配套 **《栗子的附魔典》**、**「秘传铭刻台」双模式附魔工作站**、**动态内存标签数据包**、**零依赖 Bedrock `1.8.0` 玩家骨骼动画引擎**与**完整独立服务端联机安全性**。
 
 ---
 
 ## 核心特性
 
+- **《栗子的附魔典》（`lizi_enchantments:enchantment_guide`）**
+  - 全局自定义快捷键（默认 **`H` 键**）随时开关，无需背包持有书本；在容器内悬停附魔书或附魔装备按 `H` 可精准跳至对应词条。
+  - 支持 **零依赖中文拼音搜索（全拼 + 首字母）**、装备分类交集筛选、「主手可用」一键过滤、实时配置数值推演、**秘传铭刻配方小卡**与创造模式快捷附魔操作栏。
+- **秘传铭刻台（`lizi_enchantments:arcane_inscription_table`）与双密卷体系**
+  - **生存模式三大页签**：
+    - **铭刻**：基于数据驱动 `lizi_enchantments:inscription` 配方（内置 27 个本体 + 40 个原版 1.21.1 非诅咒附魔共 67 个配方）定向觉醒 I 级魔咒，槽位自带幽灵材料预览；
+    - **升阶**：1 中心 + 四周 4 槽星阵无序投入触媒提升单条魔咒，放入 `回响碎片 + 青金石块 + 珍宝密卷 + 下界合金锭` 可触发炽金 **「终极灌注」**（全附魔满阶 + 耐久回满）；
+    - **剥离**：轻度有损提取非诅咒附魔为附魔书，剩余耐久不足时触发 **「碎器保咒」** 警示并完整保留附魔书。
+  - **双密卷获取**：新增 **普通密卷** 与 **珍宝密卷**，支持工作台合成、遗迹宝箱战利品（GLM）与学徒/大师牧师交易；提供 `#lizi_enchantments:inscription_blacklist` 黑名单标签与可选第三方模组动态兜底。
+  - **创造 + 开发者极限测试模式**：稳定适配优先排序（调级不跳行）、全量多选与底部批量操作条、以及一键解锁 `255` 级上限/无视互斥/无视物品类型的开发者模式。
+- **内置零依赖玩家骨骼动画引擎与公共 API 生态**
+  - 内置轻量 Bedrock `1.8.0` 玩家骨骼动画引擎（无需 GeckoLib 或 playerAnimator），为 `剑仙诀` 与 `剑阵` 提供 5 套专属施法动作。
+  - 提供非破坏性公共 API 层（`LiziEnchantmentApi`、`LiziChargeableApi`、`LiziCombatApi`、`LiziEffectApi`、`LiziAnimationApi`、`LiziHandbookApi`、`LiziGuiRenderApi`）及数据驱动配方契约，详见 [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md)。
 - **1.21.1 原生数据驱动与动态获取控制 (`DynamicTagPack`)**
   - 全部附魔定义位于 `data/lizi_enchantments/enchantment/*.json`，不写死原版静态标签文件。
   - 通过内存动态数据包在世界加载或 `/reload` 时，依据 `config/lizi_enchantments-common.toml` 自动生成：
@@ -21,10 +34,10 @@
   - 额外提供 `allowFishingOnly` 钓鱼宝藏兜底 GLM，支持“箱子不出、仅钓鱼可获取”的精细配置。
 - **精细分附魔配置、独立联动与客户端视听设置**
   - 采用 **三配置文件物理拆分**：`config/lizi_enchantments-common.toml`（本体）、`config/lizi_enchantments-compat.toml`（联动）、`config/lizi_enchantments-client.toml`（客户端视听舒适度）。
-  - 游戏内配置中心提供分类筛选、搜索、一键预设、联动安装状态识别，以及全部 **220 项**配置与描述的完整中英文悬停提示（修改启用或产出开关后世界内执行 `/reload` 即时生效）。
+  - 游戏内配置中心提供分类筛选、搜索、一键预设、联动安装状态识别，以及全部配置项与描述的完整中英文悬停提示（修改启用或产出开关后世界内执行 `/reload` 即时生效）。
   - 提供全局准 Boss 名单 `general.globalBossLikeEntities`（默认包含 `minecraft:warden` 与 `minecraft:elder_guardian`），与 `#c:bosses` 合并判定，防止默认设置下秒杀或无伤硬控高阶生物。
 - **完全适配多人联机与独立服务端**
-  - 物理动量、方块涟漪动效、剑气拖影、3D 生物捕获物品模型等渲染与客户端逻辑均严格隔离于 `Dist.CLIENT`，并通过 1.21.1 `CustomPacketPayload` + `StreamCodec` 进行服务端权威同步。
+  - 物理动量、方块涟漪动效、剑气拖影、3D 生物捕获物品模型、铭刻台悬浮渲染与骨骼动画等客户端逻辑均严格隔离于 `Dist.CLIENT`，并通过 1.21.1 `CustomPacketPayload` + `StreamCodec` 进行服务端权威同步。
 
 ---
 
@@ -129,7 +142,7 @@
 ## 配置与调试
 
 - **三配置文件架构**：
-  - 本体配置：`config/lizi_enchantments-common.toml`（通用全局配置 + 27 个附魔独立参数）
+  - 本体配置：`config/lizi_enchantments-common.toml`（通用全局配置 + 秘传铭刻台生存配置 + 27 个附魔独立参数）
   - 联动配置：`config/lizi_enchantments-compat.toml`（第三方模组联动独立配置，按联动模组及物品细分）
   - 客户端配置：`config/lizi_enchantments-client.toml`（反色打击帧、镜头震动/FOV、真空音效抽空、慢镜倍率与切面光晕等纯客户端控制）
 - **游戏内配置中心**：在主界面/暂停菜单的 **Mods -> LiZi's Enchantments -> Config** 进入配置中心，分为 **【模组设置】**（附魔分类筛选、搜索、全开/全关、三套获取途径预设、Boss 生效总控、防地形破坏总控与各附魔细化子页）、**【联动设置】**（实时安装状态标识、快捷总开关与各联动模组细化子页）与 **【客户端视觉设置】**，全部配置项、枚举选项与描述均提供完整中英文悬停提示。

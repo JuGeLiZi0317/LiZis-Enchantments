@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:lava_walker",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:magma_cream", "count": 2 },
+    { "item": "minecraft:obsidian", "count": 2 }
+  ],
+  "xp_cost": 7
+}

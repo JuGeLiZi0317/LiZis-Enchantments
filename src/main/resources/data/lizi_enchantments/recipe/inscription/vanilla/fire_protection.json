@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:fire_protection",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:magma_cream", "count": 2 },
+    { "item": "minecraft:iron_ingot", "count": 2 }
+  ],
+  "xp_cost": 4
+}

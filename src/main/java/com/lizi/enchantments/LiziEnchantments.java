@@ -15,6 +15,7 @@ import com.lizi.enchantments.event.EarthWaveHandler;
 import com.lizi.enchantments.event.GrapplingHandler;
 import com.lizi.enchantments.event.GravityWellHandler;
 import com.lizi.enchantments.event.HomeRunHandler;
+import com.lizi.enchantments.event.InscriptionTradeHandler;
 import com.lizi.enchantments.event.LavaWalkerHandler;
 import com.lizi.enchantments.event.MedusaGazeHandler;
 import com.lizi.enchantments.event.ParryHandler;
@@ -25,19 +26,26 @@ import com.lizi.enchantments.event.SeismicSlamHandler;
 import com.lizi.enchantments.event.SlimeBounceHandler;
 import com.lizi.enchantments.event.TranspositionHandler;
 import com.lizi.enchantments.network.AntimatterEraseVfxPayload;
+import com.lizi.enchantments.network.CreativeInscriptionActionPayload;
 import com.lizi.enchantments.network.EarthWaveRipplePayload;
+import com.lizi.enchantments.network.GrimoireCreativeActionPayload;
 import com.lizi.enchantments.network.MekanismPelletVfxPayload;
 import com.lizi.enchantments.network.PlayerAnimationPayload;
 import com.lizi.enchantments.network.RecallSwordArrayPayload;
 import com.lizi.enchantments.network.SeismicRipplePayload;
 import com.lizi.enchantments.network.SlimeBouncePayload;
+import com.lizi.enchantments.network.SurvivalInscriptionActionPayload;
+import com.lizi.enchantments.network.SwitchInscriptionModePayload;
 import com.lizi.enchantments.pack.DynamicTagPack;
 import com.lizi.enchantments.payload.MekanismPayloadBehaviors;
 import com.lizi.enchantments.registry.ModAttachments;
+import com.lizi.enchantments.registry.ModBlockEntities;
 import com.lizi.enchantments.registry.ModBlocks;
 import com.lizi.enchantments.registry.ModEntities;
 import com.lizi.enchantments.registry.ModItems;
 import com.lizi.enchantments.registry.ModLootModifiers;
+import com.lizi.enchantments.registry.ModMenus;
+import com.lizi.enchantments.registry.ModRecipes;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.EventPriority;
@@ -66,7 +74,11 @@ public final class LiziEnchantments {
 
         // 注册 Mod 总线注册表与动态数据包事件
         ModBlocks.BLOCKS.register(modEventBus);
+        ModBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
+        ModMenus.MENUS.register(modEventBus);
+        ModRecipes.RECIPE_TYPES.register(modEventBus);
+        ModRecipes.RECIPE_SERIALIZERS.register(modEventBus);
         ModAttachments.ATTACHMENT_TYPES.register(modEventBus);
         ModEntities.ENTITY_TYPES.register(modEventBus);
         ModLootModifiers.LOOT_MODIFIER_SERIALIZERS.register(modEventBus);
@@ -159,11 +171,19 @@ public final class LiziEnchantments {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, MedusaGazeHandler::onLivingChangeTarget);
         NeoForge.EVENT_BUS.addListener(MedusaGazeHandler::onLivingIncomingDamage);
         NeoForge.EVENT_BUS.addListener(MedusaGazeHandler::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(InscriptionTradeHandler::onVillagerTrades);
     }
 
     private void onBuildCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(ModItems.ENCHANTMENT_GUIDE.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(ModItems.ARCANE_INSCRIPTION_TABLE.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(ModItems.COMMON_SCROLL.get());
+            event.accept(ModItems.TREASURE_SCROLL.get());
         }
     }
 
@@ -173,6 +193,26 @@ public final class LiziEnchantments {
                 RecallSwordArrayPayload.TYPE,
                 RecallSwordArrayPayload.STREAM_CODEC,
                 RecallSwordArrayPayload::handleOnServer
+        );
+        registrar.playToServer(
+                GrimoireCreativeActionPayload.TYPE,
+                GrimoireCreativeActionPayload.STREAM_CODEC,
+                GrimoireCreativeActionPayload::handleOnServer
+        );
+        registrar.playToServer(
+                SwitchInscriptionModePayload.TYPE,
+                SwitchInscriptionModePayload.STREAM_CODEC,
+                SwitchInscriptionModePayload::handleOnServer
+        );
+        registrar.playToServer(
+                CreativeInscriptionActionPayload.TYPE,
+                CreativeInscriptionActionPayload.STREAM_CODEC,
+                CreativeInscriptionActionPayload::handleOnServer
+        );
+        registrar.playToServer(
+                SurvivalInscriptionActionPayload.TYPE,
+                SurvivalInscriptionActionPayload.STREAM_CODEC,
+                SurvivalInscriptionActionPayload::handleOnServer
         );
         registrar.playToClient(
                 SeismicRipplePayload.TYPE,

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " L ",
+    "PAP",
+    " L "
+  ],
+  "key": {
+    "P": { "item": "minecraft:paper" },
+    "L": { "item": "minecraft:lapis_lazuli" },
+    "A": { "item": "minecraft:amethyst_shard" }
+  },
+  "result": {
+    "id": "lizi_enchantments:common_scroll",
+    "count": 1
+  }
+}

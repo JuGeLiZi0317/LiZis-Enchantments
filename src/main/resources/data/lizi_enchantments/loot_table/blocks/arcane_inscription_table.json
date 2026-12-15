@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "lizi_enchantments:arcane_inscription_table"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "lizi_enchantments:blocks/arcane_inscription_table"
+}

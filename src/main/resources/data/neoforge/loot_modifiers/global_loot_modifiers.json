@@ -2,6 +2,8 @@
   "replace": false,
   "entries": [
     "lizi_enchantments:auto_smelt",
-    "lizi_enchantments:fishing_treasure_enchant"
+    "lizi_enchantments:fishing_treasure_enchant",
+    "lizi_enchantments:common_scroll_chests",
+    "lizi_enchantments:treasure_scroll_chests"
   ]
 }

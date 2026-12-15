@@ -4,9 +4,12 @@ import com.lizi.enchantments.api.client.LiziHandbookApi;
 import com.lizi.enchantments.client.AntimatterCinematicController;
 import com.lizi.enchantments.client.ClientSlimeBounceHandler;
 import com.lizi.enchantments.client.animation.ClientPlayerAnimationManager;
+import com.lizi.enchantments.client.gui.CreativeInscriptionScreen;
 import com.lizi.enchantments.client.gui.LiziConfigHomeScreen;
+import com.lizi.enchantments.client.gui.SurvivalInscriptionScreen;
 import com.lizi.enchantments.client.gui.grimoire.CoreHandbookEntries;
 import com.lizi.enchantments.client.gui.grimoire.GrimoireTooltipHotkeyHandler;
+import com.lizi.enchantments.client.renderer.ArcaneInscriptionBlockEntityRenderer;
 import com.lizi.enchantments.client.renderer.CapturedMobItemRenderer;
 import com.lizi.enchantments.client.renderer.ImmortalPhantomBladeRenderer;
 import com.lizi.enchantments.client.renderer.MekanismPelletVfxRenderer;
@@ -26,8 +29,10 @@ import com.lizi.enchantments.network.MekanismPelletVfxPayload;
 import com.lizi.enchantments.network.PlayerAnimationPayload;
 import com.lizi.enchantments.network.SeismicRipplePayload;
 import com.lizi.enchantments.network.SlimeBouncePayload;
+import com.lizi.enchantments.registry.ModBlockEntities;
 import com.lizi.enchantments.registry.ModEntities;
 import com.lizi.enchantments.registry.ModItems;
+import com.lizi.enchantments.registry.ModMenus;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.neoforged.api.distmarker.Dist;
@@ -39,6 +44,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
@@ -53,6 +59,8 @@ public final class LiziEnchantmentsClient {
         container.registerExtensionPoint(IConfigScreenFactory.class, (modContainer, parent) -> new LiziConfigHomeScreen(parent));
         modEventBus.addListener(this::onClientSetup);
         modEventBus.addListener(this::registerClientReloadListeners);
+        modEventBus.addListener(GrimoireTooltipHotkeyHandler::registerKeyMappings);
+        modEventBus.addListener(this::registerMenuScreens);
         modEventBus.addListener(this::registerEntityRenderers);
         modEventBus.addListener(this::registerClientExtensions);
         modEventBus.addListener(this::registerAdditionalModels);
@@ -64,7 +72,11 @@ public final class LiziEnchantmentsClient {
         AntimatterEraseVfxPayload.setClientHandler(MekanismPelletVfxRenderer::spawnEraseVfx);
         PlayerAnimationPayload.setClientHandler(ClientPlayerAnimationManager::handlePayload);
         EnchantmentGuideItem.setClientOpenHandler(player -> LiziHandbookApi.openHandbook(null));
+        EnchantmentGuideItem.setRegisteredEnchantmentCountSupplier(
+                GrimoireTooltipHotkeyHandler::getRegisteredSeriesEnchantmentCount);
+        EnchantmentGuideItem.setOpenKeyNameSupplier(GrimoireTooltipHotkeyHandler::getOpenKeyDisplayName);
         NeoForge.EVENT_BUS.addListener(this::onClientLoggingOut);
+        NeoForge.EVENT_BUS.addListener(GrimoireTooltipHotkeyHandler::onClientTickPost);
         NeoForge.EVENT_BUS.addListener(GrimoireTooltipHotkeyHandler::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(GrimoireTooltipHotkeyHandler::onScreenKeyPressedPre);
         NeoForge.EVENT_BUS.addListener(BladeThrowHandler::onRightClickEmptyClient);
@@ -92,7 +104,16 @@ public final class LiziEnchantmentsClient {
         event.registerReloadListener(ClientPlayerAnimationManager.INSTANCE);
     }
 
+    private void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.CREATIVE_INSCRIPTION_MENU.get(), CreativeInscriptionScreen::new);
+        event.register(ModMenus.SURVIVAL_INSCRIPTION_MENU.get(), SurvivalInscriptionScreen::new);
+    }
+
     private void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.ARCANE_INSCRIPTION_TABLE.get(),
+                ArcaneInscriptionBlockEntityRenderer::new
+        );
         event.registerEntityRenderer(ModEntities.THROWN_SWORD.get(), ThrownSwordRenderer::new);
         event.registerEntityRenderer(ModEntities.THROWN_BLOCK.get(), ThrownBlockRenderer::new);
         event.registerEntityRenderer(ModEntities.THROWN_ITEM_PAYLOAD.get(), ThrownItemPayloadRenderer::new);

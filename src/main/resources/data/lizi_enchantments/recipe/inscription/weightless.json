@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:weightless",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:feather", "count": 8 },
+    { "item": "minecraft:phantom_membrane", "count": 2 }
+  ],
+  "xp_cost": 8
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:mending",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:experience_bottle", "count": 4 },
+    { "item": "minecraft:emerald_block", "count": 1 }
+  ],
+  "xp_cost": 12
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:lure",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:string", "count": 4 },
+    { "item": "minecraft:salmon", "count": 4 }
+  ],
+  "xp_cost": 4
+}

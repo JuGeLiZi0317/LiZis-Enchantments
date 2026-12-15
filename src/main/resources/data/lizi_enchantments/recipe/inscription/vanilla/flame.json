@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:flame",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:blaze_powder", "count": 2 },
+    { "item": "minecraft:magma_cream", "count": 1 }
+  ],
+  "xp_cost": 5
+}

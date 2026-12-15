@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:riptide",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:prismarine_crystals", "count": 4 },
+    { "item": "minecraft:feather", "count": 4 }
+  ],
+  "xp_cost": 6
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:auto_smelt",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:furnace", "count": 1 },
+    { "item": "minecraft:blaze_powder", "count": 2 }
+  ],
+  "xp_cost": 6
+}

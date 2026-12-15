@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:medusa_gaze",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:spider_eye", "count": 4 },
+    { "item": "minecraft:stone", "count": 16 }
+  ],
+  "xp_cost": 12
+}

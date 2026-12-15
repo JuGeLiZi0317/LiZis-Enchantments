@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:multishot",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:dispenser", "count": 1 },
+    { "item": "minecraft:arrow", "count": 8 }
+  ],
+  "xp_cost": 5
+}

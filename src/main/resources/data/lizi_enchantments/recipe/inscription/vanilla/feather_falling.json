@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:feather_falling",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:feather", "count": 6 },
+    { "item": "minecraft:phantom_membrane", "count": 1 }
+  ],
+  "xp_cost": 5
+}

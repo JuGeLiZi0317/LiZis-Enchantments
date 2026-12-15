@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:soul_speed",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:soul_sand", "count": 4 },
+    { "item": "minecraft:gold_block", "count": 1 }
+  ],
+  "xp_cost": 10
+}

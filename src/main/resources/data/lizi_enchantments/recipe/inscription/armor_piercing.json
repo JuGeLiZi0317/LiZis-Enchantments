@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:armor_piercing",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:amethyst_shard", "count": 4 },
+    { "item": "minecraft:quartz", "count": 4 }
+  ],
+  "xp_cost": 7
+}

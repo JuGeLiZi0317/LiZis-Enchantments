@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:parry",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:shield", "count": 1 },
+    { "item": "minecraft:iron_ingot", "count": 4 }
+  ],
+  "xp_cost": 6
+}

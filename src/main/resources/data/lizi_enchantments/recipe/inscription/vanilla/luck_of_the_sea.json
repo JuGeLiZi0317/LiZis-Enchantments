@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:luck_of_the_sea",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:emerald", "count": 1 },
+    { "item": "minecraft:cod", "count": 4 }
+  ],
+  "xp_cost": 5
+}

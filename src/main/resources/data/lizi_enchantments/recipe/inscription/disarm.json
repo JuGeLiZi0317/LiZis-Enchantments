@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:disarm",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:tripwire_hook", "count": 4 },
+    { "item": "minecraft:fishing_rod", "count": 1 }
+  ],
+  "xp_cost": 9
+}

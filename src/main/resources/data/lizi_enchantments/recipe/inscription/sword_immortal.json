@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:sword_immortal",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:diamond_sword", "count": 1 },
+    { "item": "minecraft:ender_eye", "count": 2 }
+  ],
+  "xp_cost": 14
+}

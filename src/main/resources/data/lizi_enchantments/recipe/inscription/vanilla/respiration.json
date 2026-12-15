@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:respiration",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:pufferfish", "count": 1 },
+    { "item": "minecraft:kelp", "count": 4 }
+  ],
+  "xp_cost": 5
+}

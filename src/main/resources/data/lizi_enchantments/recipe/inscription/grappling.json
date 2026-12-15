@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:grappling",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:lead", "count": 2 },
+    { "item": "minecraft:chain", "count": 4 }
+  ],
+  "xp_cost": 6
+}

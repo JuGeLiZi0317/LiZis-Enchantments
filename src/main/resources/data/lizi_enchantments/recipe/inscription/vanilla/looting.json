@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:looting",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:gold_ingot", "count": 2 },
+    { "item": "minecraft:emerald", "count": 1 }
+  ],
+  "xp_cost": 6
+}

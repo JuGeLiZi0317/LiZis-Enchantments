@@ -14,6 +14,15 @@ public final class LiziEnchantmentsConfig {
     // 通用 / 全局配置
     public static final ModConfigSpec.ConfigValue<List<? extends String>> GLOBAL_BOSS_LIKE_ENTITIES;
 
+    // 秘传铭刻台生存模式配置
+    public static final ModConfigSpec.IntValue INSCRIPTION_STRIP_NORMAL_XP_BASE;
+    public static final ModConfigSpec.IntValue INSCRIPTION_STRIP_TREASURE_XP_BASE;
+    public static final ModConfigSpec.DoubleValue INSCRIPTION_STRIP_DURABILITY_LOSS_RATIO;
+    public static final ModConfigSpec.IntValue INSCRIPTION_ULTIMATE_INFUSION_XP_COST;
+    public static final ModConfigSpec.IntValue INSCRIPTION_UPGRADE_LAPIS_PER_LEVEL;
+    public static final ModConfigSpec.BooleanValue INSCRIPTION_ALLOW_VANILLA;
+    public static final ModConfigSpec.BooleanValue INSCRIPTION_ENABLE_FALLBACK_OTHER_MODS;
+
     // 二十七个附魔的通用开关与获取途径段
     public static final EnchantmentAccessConfig AUTO_SMELT;
     public static final EnchantmentAccessConfig WEIGHTLESS;
@@ -322,6 +331,31 @@ public final class LiziEnchantmentsConfig {
                         () -> "",
                         LiziEnchantmentsConfig::isValidItemId
                 );
+        builder.pop();
+
+        // ==================== 秘传铭刻台生存模式配置 (inscription_table) ====================
+        builder.comment("Arcane Inscription Table survival mode balance settings (秘传铭刻台生存模式配置)").push("inscription_table");
+        INSCRIPTION_STRIP_NORMAL_XP_BASE = builder
+                .comment("Base XP level cost when stripping a normal enchantment (formula: base + level).")
+                .defineInRange("stripNormalXpBase", 2, 0, 100);
+        INSCRIPTION_STRIP_TREASURE_XP_BASE = builder
+                .comment("Base XP level cost when stripping a treasure enchantment (formula: base + level).")
+                .defineInRange("stripTreasureXpBase", 4, 0, 100);
+        INSCRIPTION_STRIP_DURABILITY_LOSS_RATIO = builder
+                .comment("Fraction of max durability lost per stripped enchantment (default 0.08 = 8%, minimum 1 point).")
+                .defineInRange("stripDurabilityLossRatio", 0.08D, 0.0D, 0.5D);
+        INSCRIPTION_ULTIMATE_INFUSION_XP_COST = builder
+                .comment("XP level cost for Ultimate Infusion (maxes all enchantments and fully restores durability).")
+                .defineInRange("ultimateInfusionXpCost", 15, 0, 100);
+        INSCRIPTION_UPGRADE_LAPIS_PER_LEVEL = builder
+                .comment("Base Lapis Lazuli count per target enchantment level during single-enchantment Upgrade (formula: base * nextLevel).")
+                .defineInRange("upgradeLapisPerLevel", 4, 1, 32);
+        INSCRIPTION_ALLOW_VANILLA = builder
+                .comment("Allow inscribing vanilla minecraft:* enchantments on the Arcane Inscription Table.")
+                .define("allowVanillaInscription", true);
+        INSCRIPTION_ENABLE_FALLBACK_OTHER_MODS = builder
+                .comment("Automatically generate fallback catalyst recipes for third-party mod enchantments without explicit inscription JSON recipes.")
+                .define("enableFallbackForOtherMods", false);
         builder.pop();
 
         // ==================== 自动冶炼 (auto_smelt) ====================
@@ -1135,6 +1169,34 @@ public final class LiziEnchantmentsConfig {
 
     public static boolean isLoaded() {
         return SPEC.isLoaded();
+    }
+
+    public static int getStripNormalXpBase() {
+        return isLoaded() ? INSCRIPTION_STRIP_NORMAL_XP_BASE.get() : 2;
+    }
+
+    public static int getStripTreasureXpBase() {
+        return isLoaded() ? INSCRIPTION_STRIP_TREASURE_XP_BASE.get() : 4;
+    }
+
+    public static double getStripDurabilityLossRatio() {
+        return isLoaded() ? INSCRIPTION_STRIP_DURABILITY_LOSS_RATIO.get() : 0.08D;
+    }
+
+    public static int getUltimateInfusionXpCost() {
+        return isLoaded() ? INSCRIPTION_ULTIMATE_INFUSION_XP_COST.get() : 15;
+    }
+
+    public static int getUpgradeLapisPerLevel() {
+        return isLoaded() ? INSCRIPTION_UPGRADE_LAPIS_PER_LEVEL.get() : 4;
+    }
+
+    public static boolean isVanillaInscriptionAllowed() {
+        return !isLoaded() || INSCRIPTION_ALLOW_VANILLA.get();
+    }
+
+    public static boolean isFallbackForOtherModsEnabled() {
+        return isLoaded() && INSCRIPTION_ENABLE_FALLBACK_OTHER_MODS.get();
     }
 
     // ==================== 附魔配置分类元数据与批量快捷操作 ====================

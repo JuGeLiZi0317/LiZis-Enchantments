@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:infinity",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:ender_eye", "count": 1 },
+    { "item": "minecraft:arrow", "count": 16 }
+  ],
+  "xp_cost": 6
+}

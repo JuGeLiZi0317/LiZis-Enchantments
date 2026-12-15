@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:quick_charge",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:redstone", "count": 4 },
+    { "item": "minecraft:string", "count": 4 }
+  ],
+  "xp_cost": 5
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:boogie",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:note_block", "count": 1 },
+    { "item": "minecraft:glowstone_dust", "count": 4 }
+  ],
+  "xp_cost": 6
+}

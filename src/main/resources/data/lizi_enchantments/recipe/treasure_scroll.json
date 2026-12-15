@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "DSE",
+    " G "
+  ],
+  "key": {
+    "G": { "item": "minecraft:gold_ingot" },
+    "D": { "item": "minecraft:diamond" },
+    "S": { "item": "lizi_enchantments:common_scroll" },
+    "E": { "item": "minecraft:ender_pearl" }
+  },
+  "result": {
+    "id": "lizi_enchantments:treasure_scroll",
+    "count": 1
+  }
+}

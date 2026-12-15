@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:sharpness",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:quartz", "count": 4 },
+    { "item": "minecraft:iron_ingot", "count": 2 }
+  ],
+  "xp_cost": 5
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:gravity_well",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:ender_pearl", "count": 3 },
+    { "item": "minecraft:obsidian", "count": 4 }
+  ],
+  "xp_cost": 8
+}

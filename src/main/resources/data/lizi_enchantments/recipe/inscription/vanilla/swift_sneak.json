@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:swift_sneak",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:echo_shard", "count": 1 },
+    { "tag": "minecraft:wool", "count": 4 }
+  ],
+  "xp_cost": 10
+}

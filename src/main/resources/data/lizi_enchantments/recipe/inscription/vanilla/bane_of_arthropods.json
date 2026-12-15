@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:bane_of_arthropods",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:fermented_spider_eye", "count": 2 },
+    { "item": "minecraft:iron_ingot", "count": 2 }
+  ],
+  "xp_cost": 4
+}

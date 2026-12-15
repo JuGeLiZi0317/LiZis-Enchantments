@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "lizi_enchantments:sword_array",
+  "treasure": true,
+  "materials": [
+    { "item": "minecraft:diamond_sword", "count": 1 },
+    { "item": "minecraft:amethyst_shard", "count": 4 }
+  ],
+  "xp_cost": 12
+}

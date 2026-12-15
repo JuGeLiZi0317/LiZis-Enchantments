@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "DSD",
+    "OOO"
+  ],
+  "key": {
+    "A": { "item": "minecraft:amethyst_shard" },
+    "D": { "item": "minecraft:diamond" },
+    "S": { "item": "minecraft:enchanting_table" },
+    "O": { "item": "minecraft:obsidian" }
+  },
+  "result": {
+    "id": "lizi_enchantments:arcane_inscription_table",
+    "count": 1
+  }
+}

@@ -8,11 +8,18 @@ import com.lizi.enchantments.api.client.LiziHandbookApi.EntryStatus;
 import com.lizi.enchantments.api.client.LiziHandbookApi.HandbookCategory;
 import com.lizi.enchantments.api.client.LiziHandbookApi.HandbookEntry;
 import com.lizi.enchantments.api.client.LiziHandbookApi.HandbookModule;
+import com.lizi.enchantments.client.util.PinyinSearchHelper;
+import com.lizi.enchantments.network.GrimoireCreativeActionPayload;
+import com.lizi.enchantments.network.GrimoireCreativeActionPayload.ActionType;
+import com.lizi.enchantments.recipe.InscriptionRecipe;
+import com.lizi.enchantments.recipe.InscriptionRecipeResolver;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
@@ -35,9 +42,13 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * 《栗子的附魔手册》双层导航可滚动星辉魔导书界面（v1.0.2 重构版）。
@@ -103,6 +114,7 @@ public final class EnchantmentGrimoireScreen extends Screen {
     private String searchQuery = "";
 
     private final List<HandbookEntry> filteredList = new ArrayList<>();
+    private final Map<ResourceLocation, PinyinSearchHelper.SearchIndex> searchIndexCache = new HashMap<>();
     @Nullable
     private HandbookEntry selectedEntry;
     private int previewLevel = 1;
@@ -206,12 +218,13 @@ public final class EnchantmentGrimoireScreen extends Screen {
         this.detailTopY = this.bookY + 39;
         this.detailBottomY = this.bookY + this.bookH - 9;
 
+        this.searchIndexCache.clear();
         this.rebuildFilteredList();
     }
 
     private void rebuildFilteredList() {
         this.filteredList.clear();
-        String query = this.searchQuery == null ? "" : this.searchQuery.trim().toLowerCase(Locale.ROOT);
+        String query = PinyinSearchHelper.normalizeQuery(this.searchQuery);
         ItemStack mainHand = this.minecraft != null && this.minecraft.player != null
                 ? this.minecraft.player.getMainHandItem() : ItemStack.EMPTY;
 
@@ -231,8 +244,8 @@ public final class EnchantmentGrimoireScreen extends Screen {
                     continue;
                 }
             }
-            // 4. 实时文本检索（标题 / 描述 / ID / 拓展卡片标题与正文）
-            if (!query.isEmpty() && !matchesSearchQuery(entry, query)) {
+            // 4. 实时多维检索（中文原文 / 英文 ID / 全拼 / 首字母 / 描述与拓展卡片）
+            if (!query.isEmpty() && !this.matchesSearchQuery(entry, query)) {
                 continue;
             }
             this.filteredList.add(entry);
@@ -246,27 +259,25 @@ public final class EnchantmentGrimoireScreen extends Screen {
         this.clampLeftScroll();
     }
 
-    private static boolean matchesSearchQuery(HandbookEntry entry, String query) {
-        if (entry.title().getString().toLowerCase(Locale.ROOT).contains(query)) {
-            return true;
-        }
-        if (entry.description().getString().toLowerCase(Locale.ROOT).contains(query)) {
-            return true;
-        }
-        if (entry.id().toString().toLowerCase(Locale.ROOT).contains(query)) {
-            return true;
-        }
-        if (entry.enchantmentKey() != null
-                && entry.enchantmentKey().location().toString().toLowerCase(Locale.ROOT).contains(query)) {
-            return true;
-        }
-        for (DetailSection section : entry.sections()) {
-            if (section.heading().getString().toLowerCase(Locale.ROOT).contains(query)
-                    || section.body().getString().toLowerCase(Locale.ROOT).contains(query)) {
-                return true;
+    private boolean matchesSearchQuery(HandbookEntry entry, String normalizedQuery) {
+        PinyinSearchHelper.SearchIndex index = this.searchIndexCache.computeIfAbsent(entry.id(), id -> {
+            List<String> extras = new ArrayList<>(4 + entry.sections().size() * 2);
+            extras.add(entry.id().toString());
+            if (entry.enchantmentKey() != null) {
+                extras.add(entry.enchantmentKey().location().toString());
+                extras.add(entry.enchantmentKey().location().getPath());
             }
-        }
-        return false;
+            extras.add(entry.description().getString());
+            for (DetailSection section : entry.sections()) {
+                extras.add(section.heading().getString());
+                extras.add(section.body().getString());
+            }
+            return PinyinSearchHelper.buildIndex(
+                    entry.title().getString(),
+                    extras.toArray(String[]::new)
+            );
+        });
+        return index.matches(normalizedQuery);
     }
 
     private void selectEntry(@Nullable HandbookEntry entry) {
@@ -722,7 +733,18 @@ public final class EnchantmentGrimoireScreen extends Screen {
                 }));
                 lvBtnX += bw + 3;
             }
-            cursorY += 17;
+            boolean showCreativeBar = this.minecraft != null
+                    && this.minecraft.player != null
+                    && this.minecraft.player.isCreative()
+                    && enchId != null
+                    && enchObj != null;
+            if (showCreativeBar) {
+                cursorY = this.renderCreativeQuickActionBar(
+                        g, entry, enchId, rx, contentW, lvBtnX, cursorY, mouseX, mouseY, mouseInViewport
+                );
+            } else {
+                cursorY += 17;
+            }
 
             List<Component> stats = entry.dynamicStatsProvider() != null
                     ? entry.dynamicStatsProvider().apply(this.previewLevel)
@@ -754,6 +776,17 @@ public final class EnchantmentGrimoireScreen extends Screen {
                 cursorY += 11;
             }
             cursorY += 6;
+
+            // (d2) 秘传铭刻台触媒配方卡片（经由统一解析器读取，自动尊重黑名单、原版开关与第三方兜底）
+            if (enchId != null && this.minecraft != null && this.minecraft.level != null) {
+                Optional<InscriptionRecipe> recipeOpt =
+                        InscriptionRecipeResolver.resolveForInscribe(this.minecraft.level, enchId);
+                if (recipeOpt.isPresent()) {
+                    cursorY = this.renderInscriptionRecipeCard(g, recipeOpt.get(), rx, cursorY, contentW,
+                            mouseX, mouseY, mouseInViewport);
+                    cursorY += 6;
+                }
+            }
 
             // (e) 拓展说明卡片列表（DetailSection：自动折行 + 动态高度 + 悬停图标 Tooltip）
             if (!entry.sections().isEmpty()) {
@@ -925,6 +958,71 @@ public final class EnchantmentGrimoireScreen extends Screen {
     }
 
     /**
+     * 渲染轻量「秘传铭刻配方」小卡：展示所需密卷、特性材料图标（带数量与悬停物品 Tooltip）及经验消耗。
+     */
+    private int renderInscriptionRecipeCard(
+            GuiGraphics g,
+            InscriptionRecipe recipe,
+            int x,
+            int y,
+            int w,
+            int mouseX,
+            int mouseY,
+            boolean mouseInViewport
+    ) {
+        int cardH = 38;
+        int accent = recipe.treasure() ? 0xFFE8C056 : 0xFF4CC9F0;
+        GrimoireRenderPipeline.drawArcanePanel(g, x, y, w, cardH, 3.0F,
+                CARD_BG_TOP, CARD_BG_BOTTOM, LiziGuiRenderApi.withAlpha(accent, 0.72F), false);
+
+        // 顶行：标题 + 密卷级别 + 经验消耗
+        Component heading = Component.translatable("lizi_enchantments.grimoire.inscription_recipe.title");
+        g.drawString(this.font, heading, x + 6, y + 4, recipe.treasure() ? TEXT_GOLD : 0xFF9DF6FF, false);
+
+        Component xpText = Component.translatable("lizi_enchantments.grimoire.inscription_recipe.xp", recipe.xpCost());
+        int xpW = this.font.width(xpText);
+        g.drawString(this.font, xpText, x + w - xpW - 6, y + 4, 0xFF86EFAC, false);
+
+        // 底行：密卷 + 最多 2 项特性材料图标（带数量角标与原色高亮）+ 右侧密卷级别徽标
+        List<ItemStack> icons = new ArrayList<>(3);
+        icons.add(new ItemStack(recipe.getRequiredScrollItem(), 1));
+        for (SizedIngredient mat : recipe.materials()) {
+            ItemStack[] items = mat.getItems();
+            if (items.length > 0) {
+                int idx = (int) ((System.currentTimeMillis() / 1200L) % items.length);
+                icons.add(items[idx]);
+            }
+        }
+
+        int ix = x + 6;
+        int iy = y + 17;
+        g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        for (ItemStack icon : icons) {
+            GrimoireRenderPipeline.drawArcanePanel(g, ix - 1, iy - 1, 18, 18, 1.5F,
+                    0xB80A0F1A, 0xC40E1626, 0x883B4E6B, false);
+            g.renderItem(icon, ix, iy);
+            g.renderItemDecorations(this.font, icon, ix, iy);
+            if (mouseInViewport && isInside(mouseX, mouseY, ix - 1, iy - 1, 18, 18)) {
+                this.hoveredTooltipStack = icon;
+            }
+            ix += 22;
+        }
+        g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+        Component tierLabel = Component.translatable(recipe.treasure()
+                ? "lizi_enchantments.grimoire.inscription_recipe.tier_treasure"
+                : "lizi_enchantments.grimoire.inscription_recipe.tier_common");
+        int tierW = this.font.width(tierLabel);
+        if (ix + tierW + 6 <= x + w) {
+            g.drawString(this.font, tierLabel, x + w - tierW - 6, iy + 5,
+                    recipe.treasure() ? TEXT_GOLD : TEXT_TERTIARY, false);
+        }
+        return y + cardH;
+    }
+
+    /**
      * 渲染支持自动换行的互斥附魔跳转胶囊行，返回底部 Y 坐标。
      */
     private int renderConflictPillsWrapped(
@@ -961,6 +1059,117 @@ public final class EnchantmentGrimoireScreen extends Screen {
             cx += cw + 4;
         }
         return cy + 14;
+    }
+
+    /**
+     * 渲染创造模式专属快捷操作栏（附魔主手 / 获取魔咒书 / 移除），仅创造模式且词条绑定有效附魔时显示。
+     * 空间充足时紧邻「推演等级」同行右侧，空间不足则置于其正下方紧凑一行，并严格受 Scissor 视口裁剪。
+     */
+    private int renderCreativeQuickActionBar(
+            GuiGraphics g,
+            HandbookEntry entry,
+            ResourceLocation enchId,
+            int rx,
+            int contentW,
+            int lvEndX,
+            int rowY,
+            int mouseX,
+            int mouseY,
+            boolean mouseInViewport
+    ) {
+        Component applyLabel = Component.translatable("lizi_enchantments.grimoire.creative.apply");
+        Component bookLabel = Component.translatable("lizi_enchantments.grimoire.creative.book");
+        Component removeLabel = Component.translatable("lizi_enchantments.grimoire.creative.remove");
+
+        int btnGap = 3;
+        int pad = 6;
+        int applyW = this.font.width(applyLabel) + pad;
+        int bookW = this.font.width(bookLabel) + pad;
+        int removeW = this.font.width(removeLabel) + pad;
+        int totalW = applyW + bookW + removeW + btnGap * 2;
+
+        boolean sameRow = (lvEndX + 5 + totalW <= rx + contentW);
+        int barX = sameRow ? (rx + contentW - totalW) : rx;
+        int barY = sameRow ? rowY : (rowY + 16);
+
+        ItemStack mainHand = this.minecraft.player.getMainHandItem();
+        boolean mainHandEmpty = mainHand.isEmpty();
+        boolean mainHandCanApply = !mainHandEmpty && (mainHand.is(Items.BOOK) || this.canApplyToItem(enchId, mainHand));
+        boolean mainHandHasEnch = this.hasEnchantmentOnItem(enchId, mainHand);
+        String roman = this.previewLevel <= ROMAN.length
+                ? ROMAN[this.previewLevel - 1]
+                : String.valueOf(this.previewLevel);
+        int themeRgb = entry.themeColorRgb();
+        int targetLevel = this.previewLevel;
+
+        // 1. 「附魔主手」按钮（主手为空或明显不适用时视觉置灰并提示原因，点击仍发包由服务端 ActionBar 兜底提示）
+        int applyX = barX;
+        boolean applyHov = mouseInViewport && isInside(mouseX, mouseY, applyX, barY, applyW, 13);
+        int applyTop = mainHandCanApply ? (applyHov ? 0xEE234268 : 0xDD172A45) : (applyHov ? 0xCC1B2230 : 0xBB111622);
+        int applyBot = mainHandCanApply ? (applyHov ? 0xEE18304E : 0xDD101F36) : 0xBB0D111A;
+        int applyBdr = mainHandCanApply
+                ? (applyHov ? BORDER_GOLD : LiziGuiRenderApi.withAlpha(themeRgb, 0.92F))
+                : (applyHov ? 0xAA64748B : 0x7736455E);
+        int applyTxt = mainHandCanApply ? TEXT_PRIMARY : 0xFF7B879B;
+        LiziGuiRenderApi.drawArcanePanel(g, applyX, barY, applyW, 13, 2.0F, applyTop, applyBot, applyBdr, false);
+        g.drawCenteredString(this.font, applyLabel, applyX + applyW / 2, barY + 3, applyTxt);
+        if (applyHov) {
+            if (mainHandCanApply) {
+                this.hoveredTooltipText = Component.translatable("lizi_enchantments.grimoire.creative.apply.tooltip",
+                        entry.title(), roman);
+            } else if (mainHandEmpty) {
+                this.hoveredTooltipText = Component.translatable("lizi_enchantments.grimoire.creative.apply.tooltip_empty");
+            } else {
+                this.hoveredTooltipText = Component.translatable("lizi_enchantments.grimoire.creative.apply.tooltip_incompatible");
+            }
+        }
+        this.detailScrollClickZones.add(new ClickZone(applyX, barY, applyW, 13, () -> {
+            this.playClickSound(mainHandCanApply ? 1.25F : 0.85F);
+            PacketDistributor.sendToServer(new GrimoireCreativeActionPayload(
+                    enchId, targetLevel, ActionType.APPLY_MAIN_HAND));
+        }));
+
+        // 2. 「获取魔咒书」按钮（随时可用）
+        int bookX = applyX + applyW + btnGap;
+        boolean bookHov = mouseInViewport && isInside(mouseX, mouseY, bookX, barY, bookW, 13);
+        int bookTop = bookHov ? 0xEE1F3D5C : 0xDD142840;
+        int bookBot = bookHov ? 0xEE152D46 : 0xDD0E1D30;
+        int bookBdr = bookHov ? 0xFFFFE49E : 0xCC70C8E8;
+        LiziGuiRenderApi.drawArcanePanel(g, bookX, barY, bookW, 13, 2.0F, bookTop, bookBot, bookBdr, false);
+        g.drawCenteredString(this.font, bookLabel, bookX + bookW / 2, barY + 3, bookHov ? TEXT_GOLD : TEXT_PRIMARY);
+        if (bookHov) {
+            this.hoveredTooltipText = Component.translatable("lizi_enchantments.grimoire.creative.book.tooltip",
+                    entry.title(), roman);
+        }
+        this.detailScrollClickZones.add(new ClickZone(bookX, barY, bookW, 13, () -> {
+            this.playClickSound(1.18F);
+            PacketDistributor.sendToServer(new GrimoireCreativeActionPayload(
+                    enchId, targetLevel, ActionType.GIVE_BOOK));
+        }));
+
+        // 3. 「移除」按钮（仅当主手已拥有当前附魔时亮起并可点击，否则置灰不可点击）
+        int removeX = bookX + bookW + btnGap;
+        boolean removeHov = mouseInViewport && isInside(mouseX, mouseY, removeX, barY, removeW, 13);
+        int removeTop = mainHandHasEnch ? (removeHov ? 0xEE592030 : 0xDD3D1B26) : 0x99101520;
+        int removeBot = mainHandHasEnch ? (removeHov ? 0xEE3F1521 : 0xDD291119) : 0x990C1018;
+        int removeBdr = mainHandHasEnch ? (removeHov ? 0xFFFF8FA3 : 0xDDD97745) : 0x552E384A;
+        int removeTxt = mainHandHasEnch ? (removeHov ? 0xFFFFE4E6 : 0xFFFFC2B3) : 0xFF5D677A;
+        LiziGuiRenderApi.drawArcanePanel(g, removeX, barY, removeW, 13, 2.0F, removeTop, removeBot, removeBdr, false);
+        g.drawCenteredString(this.font, removeLabel, removeX + removeW / 2, barY + 3, removeTxt);
+        if (removeHov) {
+            this.hoveredTooltipText = mainHandHasEnch
+                    ? Component.translatable("lizi_enchantments.grimoire.creative.remove.tooltip", entry.title())
+                    : Component.translatable("lizi_enchantments.grimoire.creative.remove.tooltip_disabled");
+        }
+        if (mainHandHasEnch) {
+            this.detailScrollClickZones.add(new ClickZone(removeX, barY, removeW, 13, () -> {
+                this.playClickSound(0.92F);
+                PacketDistributor.sendToServer(new GrimoireCreativeActionPayload(
+                        enchId, targetLevel, ActionType.REMOVE_MAIN_HAND));
+            }));
+        }
+
+        return barY + 17;
     }
 
     private void drawAccessPill(GuiGraphics g, int x, int y, int w, Component label, boolean active) {
@@ -1042,6 +1251,18 @@ public final class EnchantmentGrimoireScreen extends Screen {
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.searchBox != null && this.searchBox.isFocused()) {
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        if (GrimoireTooltipHotkeyHandler.isOpenKeyPressed(keyCode, scanCode)) {
+            this.onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -1134,6 +1355,20 @@ public final class EnchantmentGrimoireScreen extends Screen {
         Optional<Holder.Reference<Enchantment>> holderOpt =
                 reg.get().getHolder(ResourceKey.create(Registries.ENCHANTMENT, enchantmentId));
         return holderOpt.map(stack::supportsEnchantment).orElse(true);
+    }
+
+    private boolean hasEnchantmentOnItem(@Nullable ResourceLocation enchantmentId, ItemStack stack) {
+        if (stack.isEmpty() || this.minecraft == null || this.minecraft.level == null || enchantmentId == null) {
+            return false;
+        }
+        Optional<Registry<Enchantment>> reg = this.minecraft.level.registryAccess().registry(Registries.ENCHANTMENT);
+        if (reg.isEmpty()) {
+            return false;
+        }
+        Optional<Holder.Reference<Enchantment>> holderOpt =
+                reg.get().getHolder(ResourceKey.create(Registries.ENCHANTMENT, enchantmentId));
+        return holderOpt.map(holder -> EnchantmentHelper.getEnchantmentsForCrafting(stack).getLevel(holder) > 0)
+                .orElse(false);
     }
 
     private List<ItemStack> resolveSupportedIconsFromRegistry(Enchantment ench) {

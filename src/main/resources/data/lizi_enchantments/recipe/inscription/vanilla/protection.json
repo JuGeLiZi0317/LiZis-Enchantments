@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:protection",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:iron_ingot", "count": 4 },
+    { "item": "minecraft:lapis_lazuli", "count": 2 }
+  ],
+  "xp_cost": 5
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:piercing",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:flint", "count": 4 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "xp_cost": 5
+}

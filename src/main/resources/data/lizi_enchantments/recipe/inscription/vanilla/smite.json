@@ -1,0 +1,10 @@
+{
+  "type": "lizi_enchantments:inscription",
+  "enchantment": "minecraft:smite",
+  "treasure": false,
+  "materials": [
+    { "item": "minecraft:gold_ingot", "count": 2 },
+    { "item": "minecraft:rotten_flesh", "count": 4 }
+  ],
+  "xp_cost": 4
+}
